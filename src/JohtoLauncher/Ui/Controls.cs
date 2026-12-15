@@ -1,290 +1,496 @@
-﻿using System;
+using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
+using System.Drawing.Imaging;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace JohtoLauncher.Ui
 {
-    internal enum Scene { Home, Plain, Sidebar, Column }
-
-    /// <summary>Panel con fondo ilustrado. La ilustración se dibuja una vez por tamaño y se guarda.</summary>
-    internal class ArtPanel : Panel
+    /// <summary>Panel de pergamino: pinta el papel que le toca y, encima, lo que le digan en coordenadas de diseño.</summary>
+    internal sealed class Sheet : Panel
     {
-        private readonly Scene _scene;
-        private readonly int _seed;
-        private Bitmap _cache;
+        public Action<Graphics> Painter { get; set; }
 
-        public ArtPanel(Scene scene, int seed = 1)
-        {
-            _scene = scene;
-            _seed = seed;
-            DoubleBuffered = true;
-            ResizeRedraw = true;
-            BackColor = Theme.Sumi;
-        }
-
-        protected override void OnSizeChanged(EventArgs e)
-        {
-            base.OnSizeChanged(e);
-            _cache?.Dispose();
-            _cache = null;
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (Width <= 0 || Height <= 0) return;
-            if (_cache == null)
-            {
-                _cache = new Bitmap(Width, Height);
-                using (var g = Graphics.FromImage(_cache))
-                {
-                    switch (_scene)
-                    {
-                        case Scene.Home: JohtoArt.HomeScene(g, Width, Height); break;
-                        case Scene.Plain: JohtoArt.PlainScene(g, Width, Height, _seed); break;
-                        case Scene.Sidebar: JohtoArt.Sidebar(g, Width, Height); break;
-                        default:
-                            using (var b = new SolidBrush(Color.FromArgb(22, 10, 11))) g.FillRectangle(b, 0, 0, Width, Height);
-                            using (var pen = new Pen(Theme.Line)) g.DrawLine(pen, 0, 0, 0, Height);
-                            break;
-                    }
-                }
-            }
-            e.Graphics.DrawImageUnscaled(_cache, 0, 0);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) _cache?.Dispose();
-            base.Dispose(disposing);
-        }
-    }
-
-    /// <summary>Tarjeta de laca oscura con filo dorado y título opcional.</summary>
-    internal class Card : Panel
-    {
-        public string Title { get; set; }
-        public Color Fill { get; set; } = Color.FromArgb(232, 30, 14, 15);
-        public Color Border { get; set; } = Theme.Line;
-
-        public Card()
-        {
-            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            base.OnPaintBackground(e);
-            var g = e.Graphics;
-            JohtoArt.Quality(g);
-            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            JohtoArt.Fill(g, Fill, r, Theme.F(12));
-            JohtoArt.Stroke(g, Border, r, Theme.F(12));
-            if (!string.IsNullOrEmpty(Title))
-            {
-                using (var b = new SolidBrush(Theme.Gold)) g.FillRectangle(b, Theme.F(16), Theme.F(17), Theme.F(3), Theme.F(16));
-                TextRenderer.DrawText(g, Title, Theme.Heading, new Point(Theme.D(25), Theme.D(12)), Theme.Washi, TextFormatFlags.NoPadding);
-            }
-        }
-    }
-
-    /// <summary>Base de los botones pintados a mano: siguen siendo Button (responden a BN_CLICKED).</summary>
-    internal abstract class PaintedButton : Button
-    {
-        protected bool Hover, Pressed;
-
-        protected PaintedButton()
-        {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
-                   | ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = 0;
-            BackColor = Color.Transparent;
-            ForeColor = Theme.Washi;
-            Cursor = Cursors.Hand;
-            UseVisualStyleBackColor = false;
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { Hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { Hover = false; Pressed = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { Pressed = true; Invalidate(); base.OnMouseDown(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { Pressed = false; Invalidate(); base.OnMouseUp(e); }
-        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
-        protected override bool ShowFocusCues => false;
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaintBackground(e);
-            var g = e.Graphics;
-            JohtoArt.Quality(g);
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            Draw(g);
-            if (Focused && ShowKeyboardCues && !Pressed)
-                using (var pen = new Pen(Color.FromArgb(140, Theme.Gold)) { DashStyle = DashStyle.Dot })
-                    g.DrawRectangle(pen, 1, 1, Width - 3, Height - 3);
-        }
-
-        protected abstract void Draw(Graphics g);
-    }
-
-    /// <summary>El botón «Jugar»: una pincelada de caligrafía con degradado oro-bermellón-carmesí-ciruela.</summary>
-    internal sealed class BrushButton : PaintedButton
-    {
-        public string Subtitle { get; set; }
-
-        protected override void Draw(Graphics g)
-        {
-            float pad = Theme.F(6);
-            var r = new RectangleF(pad, pad, Width - pad * 2, Height - pad * 2 - Theme.F(4));
-            if (Pressed) r.Offset(Theme.F(1), Theme.F(2));
-            JohtoArt.PaintBrushStroke(g, r, 7, Enabled ? (Pressed ? -0.12f : Hover ? 0.10f : 0f) : 0f, Enabled);
-            JohtoArt.PaintPlayLabel(g, r, Text, Subtitle, Enabled);
-            JohtoArt.PaintPlaySeal(g, r, Enabled);
-        }
-    }
-
-    internal enum PillStyle { Outline, Link, Solid }
-
-    /// <summary>Botón secundario: contorno fino, enlace dorado o relleno bermellón.</summary>
-    internal sealed class PillButton : PaintedButton
-    {
-        public PillStyle Style { get; set; } = PillStyle.Outline;
-
-        public PillButton()
-        {
-            Font = Theme.BodySemi;
-            Padding = new Padding(Theme.D(14), Theme.D(5), Theme.D(14), Theme.D(5));
-        }
-
-        public override Size GetPreferredSize(Size proposed)
-        {
-            var t = TextRenderer.MeasureText(Text ?? "", Font, Size.Empty, TextFormatFlags.NoPadding);
-            return Style == PillStyle.Link
-                ? new Size(t.Width + Theme.D(8), t.Height + Theme.D(8))
-                : new Size(t.Width + Padding.Horizontal, t.Height + Padding.Vertical + Theme.D(4));
-        }
-
-        protected override void Draw(Graphics g)
-        {
-            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Color text;
-            if (Style == PillStyle.Solid)
-            {
-                JohtoArt.Fill(g, !Enabled ? Theme.LacquerHi : Pressed ? Theme.Urushi : Hover ? Color.FromArgb(232, 84, 54) : Theme.Shu, r, Theme.F(8));
-                text = Enabled ? Theme.Washi : Theme.Faint;
-            }
-            else if (Style == PillStyle.Outline)
-            {
-                if (Hover && Enabled) JohtoArt.Fill(g, Pressed ? Theme.Line : Theme.LacquerHi, r, Theme.F(8));
-                JohtoArt.Stroke(g, Enabled ? (Hover ? Theme.Gold : Color.FromArgb(110, 70, 52)) : Theme.Line, r, Theme.F(8));
-                text = Enabled ? Theme.Washi : Theme.Faint;
-            }
-            else
-            {
-                text = !Enabled ? Theme.Faint : Hover ? Theme.GoldSoft : Theme.Gold;
-            }
-            var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-            var font = Style == PillStyle.Link && Hover && Enabled ? new Font(Font, FontStyle.Underline) : Font;
-            TextRenderer.DrawText(g, Text, font, Rectangle.Round(r), text, flags);
-            if (!ReferenceEquals(font, Font)) font.Dispose();
-        }
-    }
-
-    /// <summary>Botón cuadrado con icono. El Text se conserva (lo leen las pruebas y la ayuda emergente).</summary>
-    internal sealed class IconButton : PaintedButton
-    {
-        private static readonly ToolTip Tips = new ToolTip();
-        public string IconKind { get; set; }
-
-        protected override void OnTextChanged(EventArgs e) { Tips.SetToolTip(this, Text); base.OnTextChanged(e); }
-
-        protected override void Draw(Graphics g)
-        {
-            var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            if (Hover && Enabled) JohtoArt.Fill(g, Theme.LacquerHi, r, Theme.F(7));
-            JohtoArt.Stroke(g, Hover && Enabled ? Theme.Gold : Theme.Line, r, Theme.F(7));
-            JohtoArt.Icon(g, IconKind, Width / 2f, Height / 2f, Math.Min(Width, Height) * 0.5f, Enabled ? (Hover ? Theme.Washi : Theme.Muted) : Theme.Faint);
-        }
-    }
-
-    /// <summary>Entrada de la barra lateral.</summary>
-    internal sealed class NavButton : PaintedButton
-    {
-        private static readonly ToolTip Tips = new ToolTip();
-        public string IconKind { get; set; }
-        private bool _active;
-        public bool Active { get => _active; set { _active = value; Invalidate(); } }
-
-        protected override void OnTextChanged(EventArgs e) { Tips.SetToolTip(this, Text); AccessibleName = Text; base.OnTextChanged(e); }
-
-        protected override void Draw(Graphics g)
-        {
-            float box = Theme.F(36);
-            var r = new RectangleF((Width - box) / 2, (Height - box) / 2, box, box);
-            if (_active) JohtoArt.Fill(g, Color.FromArgb(70, 142, 28, 24), r, Theme.F(9));
-            else if (Hover) JohtoArt.Fill(g, Theme.Lacquer, r, Theme.F(9));
-            if (_active) using (var b = new SolidBrush(Theme.Gold)) g.FillRectangle(b, 0, Height / 2f - Theme.F(9), Theme.F(3), Theme.F(18));
-            JohtoArt.Icon(g, IconKind, Width / 2f, Height / 2f, Theme.F(16), _active ? Theme.Gold : Hover ? Theme.Washi : Theme.Muted);
-        }
-    }
-
-    /// <summary>Barra de progreso pintada: trazo de tinta bermellón a oro con punta de pincel. Sigue siendo ProgressBar.</summary>
-    internal sealed class InkProgressBar : ProgressBar
-    {
-        private readonly Timer _timer = new Timer { Interval = 30 };
-        private float _phase;
-
-        public InkProgressBar()
+        public Sheet()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            _timer.Tick += (s, e) => { _phase = (_phase + 0.012f) % 1.4f; Invalidate(); };
         }
-
-        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); UpdateTimer(); }
-        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); UpdateTimer(); }
-        private void UpdateTimer() { _timer.Enabled = Visible && IsHandleCreated; }
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
 
         protected override void OnPaint(PaintEventArgs e)
         {
+            var saved = e.Graphics.Save();
+            Art.Begin(this, e.Graphics);
+            Painter?.Invoke(e.Graphics);
+            e.Graphics.Restore(saved);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left) WindowDrag.Start(FindForm());
+        }
+
+        /// <summary>Coloca un control dando su rectángulo en coordenadas de diseño.</summary>
+        public void Place(Control c, float x, float y, float w, float h)
+        {
+            var r = Theme.R(x, y, w, h);
+            r.Offset(-Left, -Top);
+            c.Bounds = r;
+        }
+    }
+
+    /// <summary>
+    /// Texto sobre el pergamino. Sigue siendo Label (su Text se lee desde fuera); lo que se pinta es Shown si se ha puesto.
+    /// </summary>
+    internal sealed class InkLabel : Label
+    {
+        private static readonly ToolTip Tips = new ToolTip();
+        private string _shown;
+        private Font _font;
+
+        public float Px { get; set; } = 13;
+        public float LineStep { get; set; } = 20;
+        public int MaxLines { get; set; } = 1;
+        public bool RightAligned { get; set; }
+        /// <summary>Letra de pincel; si no, gótica.</summary>
+        public bool Brush { get; set; }
+        public bool Mono { get; set; }
+        public float X0 { get; set; }
+        public float Baseline { get; set; }
+        public float Span { get; set; }
+
+        public string Shown { get => _shown; set { if (_shown == value) return; _shown = value; Refit(); } }
+        private string Content => _shown ?? Text ?? "";
+
+        public InkLabel()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            AutoSize = false;
+            UseMnemonic = false;
+            ForeColor = Theme.Tinta2;
+        }
+
+        private Font Face(string s)
+        {
+            if (Mono) return Theme.Mono(Px);
+            if (!Brush) return Theme.Para(s, Px);
+            // Los títulos de pincel encogen lo justo para caber en su línea.
+            float px = Px;
+            while (px > 18 && Art.Width(s, Theme.Pincel(px)) > Span) px -= 1;
+            return Theme.Pincel(px);
+        }
+
+        public System.Collections.Generic.List<string> Lines()
+        {
+            var s = Content;
+            _font = Face(s);
+            return Art.Wrap(s, _font, Span, MaxLines);
+        }
+
+        /// <summary>Línea base de la última línea escrita (o la de arriba menos un paso, si no hay texto).</summary>
+        public float LastBaseline => Baseline + (Lines().Count - 1) * LineStep;
+
+        public void Refit()
+        {
+            if (Parent is Sheet s && Span > 0)
+            {
+                var lines = Lines();
+                // Sólo ocupa lo que escribe: una etiqueta vacía no debe tapar a la que comparte su sitio.
+                float top = Baseline - Px * 1.15f;
+                if (lines.Count == 0 || Content.Length == 0) s.Place(this, X0, top, 0, 0);
+                else s.Place(this, X0 - 2, top, Span + 6, Px * 1.6f + (lines.Count - 1) * LineStep);
+                var full = Text ?? "";
+                bool cut = lines.Count > 0 && lines[lines.Count - 1].EndsWith("…") && !Content.EndsWith("…");
+                Tips.SetToolTip(this, cut ? full : null);
+            }
+            Invalidate();
+        }
+
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Refit(); }
+        protected override void OnForeColorChanged(EventArgs e) { base.OnForeColorChanged(e); Invalidate(); }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
             var g = e.Graphics;
-            using (var b = new SolidBrush(Parent?.BackColor.A == 255 ? Parent.BackColor : Theme.Lacquer)) g.FillRectangle(b, ClientRectangle);
-            JohtoArt.Quality(g);
-            var track = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            JohtoArt.Fill(g, Color.FromArgb(58, 26, 26), track, track.Height / 2);
-            RectangleF fill;
-            if (Style == ProgressBarStyle.Marquee)
+            Art.Begin(this, g);
+            var lines = Lines();
+            for (int i = 0; i < lines.Count; i++)
+                if (RightAligned) Art.TextRight(g, lines[i], _font, ForeColor, X0 + Span, Baseline + i * LineStep);
+                else Art.Text(g, lines[i], _font, ForeColor, X0, Baseline + i * LineStep);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left) WindowDrag.Start(FindForm());
+        }
+    }
+
+    /// <summary>
+    /// Base de los botones: siguen siendo Button (responden a BN_CLICKED y al teclado); se pintan sobre el pergamino.
+    /// Ningún cambio de estado es brusco: se pinta con Lit (ratón encima o foco), Press (pulsado) y On (seleccionado),
+    /// que van de 0 a 1 con un fundido.
+    /// </summary>
+    internal abstract class InkButton : Button
+    {
+        private const float HoverSeconds = .2f, PressSeconds = .1f, SelectSeconds = .24f;
+        protected bool Hover, Pressed;
+        private readonly Timer _fade = new Timer { Interval = 15 };
+        private readonly Stopwatch _fadeClock = new Stopwatch();
+        private float _lit, _press, _on;
+
+        protected float Lit => Ease(_lit);
+        protected float Press => Ease(_press);
+        protected float On => Ease(_on);
+        protected virtual bool Selected => false;
+
+        protected InkButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            Cursor = Cursors.Hand;
+            UseVisualStyleBackColor = false;
+            UseMnemonic = false;
+            _fade.Tick += (s, e) =>
             {
-                float w = track.Width * 0.3f;
-                fill = new RectangleF(track.X + (_phase - 0.3f) * track.Width, track.Y, w, track.Height);
-                g.SetClip(track);
+                float dt = Math.Min(.05f, (float)_fadeClock.Elapsed.TotalSeconds);
+                _fadeClock.Restart();
+                float lit = (Hover || (Focused && ShowKeyboardCues)) && Enabled ? 1 : 0;
+                float press = Pressed && Enabled ? 1 : 0, on = Selected ? 1 : 0;
+                _lit = Toward(_lit, lit, dt / HoverSeconds);
+                _press = Toward(_press, press, dt / PressSeconds);
+                _on = Toward(_on, on, dt / SelectSeconds);
+                if (_lit == lit && _press == press && _on == on) _fade.Stop();
+                Invalidate();
+            };
+        }
+
+        private static float Toward(float v, float goal, float step) => goal > v ? Math.Min(goal, v + step) : Math.Max(goal, v - step);
+        private static float Ease(float t) => t * t * (3 - 2 * t);
+
+        protected static Color Mix(Color a, Color b, float t) => Color.FromArgb(
+            (int)(a.A + (b.A - a.A) * t), (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+
+        protected void Animate()
+        {
+            if (IsHandleCreated && Visible)
+            {
+                if (!_fade.Enabled) { _fadeClock.Restart(); _fade.Start(); }
             }
-            else
+            else _on = Selected ? 1 : 0;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { Hover = true; Animate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { Hover = false; Pressed = false; Animate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { Pressed = true; Animate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { Pressed = false; Animate(); base.OnMouseUp(e); }
+        protected override void OnGotFocus(EventArgs e) { Animate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Animate(); base.OnLostFocus(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Animate(); base.OnEnabledChanged(e); }
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            Hover = Pressed = false;
+            _fade.Stop();
+            _lit = _press = 0;
+            _on = Selected ? 1 : 0;
+            base.OnVisibleChanged(e);
+        }
+        protected override bool ShowFocusCues => false;
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Art.Begin(this, g);
+            Draw(g, Focused && ShowKeyboardCues);
+        }
+
+        protected abstract void Draw(Graphics g, bool focus);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _fade.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Botón sobre una pincelada. X0, Y0: esquina de la pincelada en coordenadas de diseño.</summary>
+    internal sealed class StrokeButton : InkButton
+    {
+        public string Stroke { get; set; }
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+        /// <summary>Lo que se pinta, si no coincide con Text.</summary>
+        public string Shown { get; set; }
+        public Action<Graphics, StrokeButton, string> Label { get; set; }
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            g.TranslateTransform(Press * .6f, Press);
+            Art.Image(g, Stroke, X0, Y0, Enabled ? 1f : .45f, .06f * Lit * (1 - Press));
+            Label(g, this, Shown ?? Text);
+        }
+
+        /// <summary>Texto centrado en el cuerpo del trazo, con icono opcional junto a la punta redonda.</summary>
+        public static Action<Graphics, StrokeButton, string> Centered(float w, float h, Font font, string icon = null, float side = 0, float dx = 0, float dy = 0, bool heavy = false) => (g, b, text) =>
+        {
+            float cx = b.X0 + w * .495f + dx, cy = b.Y0 + h * .465f + dy;
+            float tw = Art.Width(text, font), asc = Art.Ascent(font);
+            float cap = font.Size * .68f;
+            Art.Text(g, text, font, Theme.Crema, cx - tw / 2, cy + cap / 2, heavy);
+            if (icon != null) Art.Icon(g, icon, b.X0 + w * .135f, cy - side / 2, side, Theme.Crema);
+        };
+
+        /// <summary>Texto centrado en (cx, cy) relativos a la pincelada: la parte llena del trazo, sin la cola seca.</summary>
+        public static Action<Graphics, StrokeButton, string> At(float cx, float cy, Font font) => (g, b, text) =>
+            Art.TextCenter(g, text, font, Theme.Crema, b.X0 + cx, b.Y0 + cy + font.Size * .36f);
+    }
+
+    /// <summary>Enlace de texto, con icono opcional. X0 y Baseline en coordenadas de diseño.</summary>
+    internal sealed class LinkButton : InkButton
+    {
+        public float X0 { get; set; }
+        public float Baseline { get; set; }
+        public float Px { get; set; } = 12.5f;
+        public string Glyph { get; set; }
+        public string Shown { get; set; }
+        public bool RightAligned { get; set; }
+
+        private string Content => Shown ?? Text;
+        private float Lead => Glyph == null ? 0 : 21;
+        public float ContentWidth => Lead + Art.Width(Content, Theme.Cuerpo(Px));
+        private float Left0 => RightAligned ? X0 - ContentWidth : X0;
+
+        public void PlaceIn(Sheet s) => s.Place(this, Left0 - 3, Baseline - Px * 1.25f, ContentWidth + 7, Px * 1.75f);
+        public void PlaceIn(Form f) => Bounds = Theme.R(Left0 - 2, Baseline - Px * 1.25f, ContentWidth + 5, Px * 1.75f);
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            var c = !Enabled ? Theme.Tinta3 : Mix(Theme.Tinta2, Theme.Rojo, Lit);
+            if (Glyph != null) Art.Icon(g, Glyph, Left0, Baseline - 12, 14, c);
+            float w = Art.Text(g, Content, Theme.Cuerpo(Px), c, Left0 + Lead, Baseline);
+            if (focus) using (var pen = new Pen(c, .8f)) g.DrawLine(pen, Left0 + Lead, Baseline + 2.5f, Left0 + Lead + w, Baseline + 2.5f);
+        }
+    }
+
+    /// <summary>Botón con un solo icono. El Text se conserva para la ayuda emergente.</summary>
+    internal sealed class GlyphButton : InkButton
+    {
+        private static readonly ToolTip Tips = new ToolTip();
+        public string Glyph { get; set; }
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+        public float Side { get; set; } = 16;
+        public Color Ink { get; set; } = Theme.Tinta2;
+        public Color? Fill { get; set; }
+
+        protected override void OnTextChanged(EventArgs e) { Tips.SetToolTip(this, Text); AccessibleName = Text; base.OnTextChanged(e); }
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            if (Fill.HasValue) using (var b = new SolidBrush(Fill.Value)) g.FillRectangle(b, X0 - 2, Y0 - 2, Side + 4, Side + 4);
+            var c = !Enabled ? Theme.Tinta3 : Mix(Ink, Theme.Rojo, Lit);
+            Art.Icon(g, Glyph, X0, Y0 + .6f * Press, Side, c);
+        }
+    }
+
+    /// <summary>Entrada del menú: la activa va sobre una pincelada de tinta.</summary>
+    internal sealed class NavButton : InkButton
+    {
+        private const float DrawSeconds = .34f, FadeSeconds = .22f;
+        private readonly Timer _timer = new Timer { Interval = 15 };
+        private readonly Stopwatch _clock = new Stopwatch();
+        private float _drawn, _ink;
+
+        public string Glyph { get; set; }
+        public float Y0 { get; set; }
+        private bool _active;
+        public bool Active { get => _active; set { if (_active == value) return; _active = value; Animate(); } }
+        protected override bool Selected => _active;
+
+        public NavButton()
+        {
+            _timer.Tick += (s, e) =>
             {
-                float v = Maximum > Minimum ? (float)(Value - Minimum) / (Maximum - Minimum) : 0;
-                fill = new RectangleF(track.X, track.Y, Math.Max(track.Height, track.Width * v), track.Height);
-                if (v <= 0) return;
-            }
-            using (var b = new LinearGradientBrush(new RectangleF(track.X - 1, track.Y, track.Width + 2, track.Height), Theme.Shu, Theme.Gold, LinearGradientMode.Horizontal))
-            {
-                b.InterpolationColors = new ColorBlend { Colors = new[] { Theme.Beni, Theme.Shu, Color.FromArgb(246, 196, 83) }, Positions = new[] { 0f, 0.5f, 1f } };
-                using (var p = new GraphicsPath())
+                float dt = Math.Min(.05f, (float)_clock.Elapsed.TotalSeconds);
+                _clock.Restart();
+                if (Hover)
                 {
-                    float h = fill.Height, x2 = fill.Right;
-                    p.AddArc(fill.X, fill.Y, h, h, 90, 180);
-                    p.AddLine(fill.X + h / 2, fill.Y, x2 - h * 0.8f, fill.Y);
-                    p.AddBezier(x2 - h * 0.8f, fill.Y, x2, fill.Y + h * 0.1f, x2 + h * 0.3f, fill.Y + h * 0.5f, x2 - h * 0.2f, fill.Bottom);
-                    p.AddLine(x2 - h * 0.2f, fill.Bottom, fill.X + h / 2, fill.Bottom);
-                    p.CloseFigure();
-                    g.FillPath(b, p);
-                    using (var hi = new SolidBrush(Color.FromArgb(60, 255, 255, 255)))
-                        g.FillRectangle(hi, fill.X + h / 2, fill.Y + h * 0.18f, Math.Max(0, fill.Width - h * 1.3f), h * 0.22f);
+                    _ink = Math.Min(1, _ink + dt / .12f);
+                    _drawn = Math.Min(1, _drawn + dt / DrawSeconds);
+                    if (_drawn >= 1 && _ink >= 1) _timer.Stop();
                 }
+                else
+                {
+                    _ink = Math.Max(0, _ink - dt / FadeSeconds);
+                    if (_ink <= 0) { _drawn = 0; _timer.Stop(); }
+                }
+                Invalidate();
+            };
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (_ink <= .02f) _drawn = 0;
+            _clock.Restart();
+            _timer.Start();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _clock.Restart();
+            _timer.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _timer.Dispose();
+            base.Dispose(disposing);
+        }
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            float on = On;
+            if (focus && !Hover) Art.Image(g, "nav", 106, Y0, .15f * Lit * (1 - on));
+            else if (_ink > 0 && on < 1) Art.Stroke(g, "nav", 106, Y0, .15f * _ink * (1 - on), 1 - (1 - _drawn) * (1 - _drawn));
+            if (on > 0) Art.Image(g, "nav", 106, Y0, on);
+            var c = Mix(Theme.Tinta, Theme.Crema, on);
+            Art.Icon(g, Glyph, 130, Y0 + 10, 16, c);
+            Art.Text(g, Text, on > .5f ? Theme.Semi(14) : Theme.Cuerpo(14), c, 156, Y0 + 23);
+        }
+    }
+
+    /// <summary>Pestaña del registro («Todo», «Errores»).</summary>
+    internal sealed class TabButton : InkButton
+    {
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+        private bool _active;
+        public bool Active { get => _active; set { if (_active == value) return; _active = value; Animate(); } }
+        protected override bool Selected => _active;
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            float on = On, alpha = on + .09f * Lit * (1 - on);
+            if (alpha > 0) Art.Image(g, "pestana", X0, Y0, alpha);
+            Art.TextCenter(g, Text, on > .5f ? Theme.Semi(11.5f) : Theme.Cuerpo(11.5f), Mix(Theme.Tinta2, Theme.Crema, on), X0 + 30, Y0 + 16.5f);
+        }
+    }
+
+    /// <summary>
+    /// Interruptor de sol y luna. Encendido: el sol a la derecha de la pincelada. Al apagar, el sol se esconde del final a
+    /// la mitad y, a la vez, la luna sale de la mitad al principio. Sigue siendo CheckBox (texto en Text).
+    /// </summary>
+    internal sealed class SunMoonCheck : CheckBox
+    {
+        private const float Seconds = .32f;
+        private readonly Timer _timer = new Timer { Interval = 15 };
+        private readonly Stopwatch _clock = new Stopwatch();
+        private static Bitmap _sun, _moon;
+        private float _t;
+
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+
+        public SunMoonCheck()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            UseMnemonic = false;
+            _t = Checked ? 0 : 1;
+            _timer.Tick += (s, e) =>
+            {
+                float dt = Math.Min(.05f, (float)_clock.Elapsed.TotalSeconds);
+                _clock.Restart();
+                float goal = Checked ? 0 : 1;
+                _t = goal > _t ? Math.Min(goal, _t + dt / Seconds) : Math.Max(goal, _t - dt / Seconds);
+                if (_t == goal) _timer.Stop();
+                Invalidate();
+            };
+        }
+
+        protected override void OnCheckedChanged(EventArgs e)
+        {
+            base.OnCheckedChanged(e);
+            var form = FindForm();
+            if (IsHandleCreated && form != null && form.Visible && form.WindowState != FormWindowState.Minimized) { _clock.Restart(); _timer.Start(); }
+            else _t = Checked ? 0 : 1;
+            Invalidate();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+
+        private static Bitmap Sprite(string name)
+        {
+            int n = (int)Math.Round(37.8 * Theme.K);
+            var b = new Bitmap(n, n, PixelFormat.Format32bppArgb);
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Arte." + name + ".png"))
+            using (var raw = new Bitmap(s))
+            using (var g = Graphics.FromImage(b))
+            using (var ia = new ImageAttributes())
+            {
+                ia.SetWrapMode(WrapMode.TileFlipXY);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.DrawImage(raw, new Rectangle(0, 0, n, n), 0, 0, raw.Width, raw.Height, GraphicsUnit.Pixel, ia);
             }
+            return b;
+        }
+
+        private static float Smooth(float v)
+        {
+            float x = Math.Max(0, Math.Min(1, v));
+            return x * x * (3 - 2 * x);
+        }
+
+        private void Body(Graphics g, Bitmap sprite, float cx, float cy, float cloud, bool toTheRight, float opacity)
+        {
+            if (opacity <= .004f) return;
+            int n = sprite.Width;
+            using (var masked = (Bitmap)sprite.Clone())
+            {
+                var data = masked.LockBits(new Rectangle(0, 0, n, n), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                var px = new int[n * n];
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0, px, 0, px.Length);
+                float left = cx - 18.9f;
+                for (int ix = 0; ix < n; ix++)
+                {
+                    float m = Smooth((left + (ix + .5f) / Theme.K - (cloud - 3)) / 6);
+                    if (!toTheRight) m = 1 - m;
+                    m *= opacity;
+                    for (int iy = 0; iy < n; iy++)
+                    {
+                        int v = px[iy * n + ix];
+                        px[iy * n + ix] = (int)(((uint)v >> 24) * m) << 24 | (v & 0xffffff);
+                    }
+                }
+                System.Runtime.InteropServices.Marshal.Copy(px, 0, data.Scan0, px.Length);
+                masked.UnlockBits(data);
+                g.DrawImage(masked, new RectangleF(X0 + left, Y0 + cy - 18.9f, 37.8f, 37.8f));
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Art.Begin(this, g);
+            if (_sun == null) { _sun = Sprite("sol"); _moon = Sprite("luna"); }
+            float p = Smooth(_t);
+            Art.Image(g, "nube-dia", X0, Y0);
+            if (p > 0) Art.Image(g, "nube-noche", X0, Y0, p);
+            Body(g, _sun, 42 - 13 * p, 13 + 2.5f * p, 29, true, 1 - p);
+            Body(g, _moon, 33 - 13 * p, 13 + 2.5f * (1 - p), 32, false, p);
+            Art.Text(g, Text, Theme.Cuerpo(13), Theme.Tinta, X0 + 69, Y0 + 16.5f);
         }
 
         protected override void Dispose(bool disposing)
@@ -294,58 +500,168 @@ namespace JohtoLauncher.Ui
         }
     }
 
-    /// <summary>Interruptor. Sigue siendo CheckBox (texto en Text).</summary>
-    internal sealed class ToggleCheckBox : CheckBox
+    /// <summary>
+    /// Barra de descarga: la pincelada de fuego se va cargando, con el porcentaje dentro. Sigue siendo ProgressBar.
+    /// Lo que se ve sigue con suavidad a lo que se le dice, y una descarga que acaba llega siempre al 100 % antes de
+    /// dar paso a lo siguiente.
+    /// </summary>
+    internal sealed class InkProgressBar : ProgressBar
     {
-        public ToggleCheckBox()
+        /// <summary>Parte del ancho de la imagen que tiene tinta; el resto, a la derecha, está vacío.</summary>
+        private const float Inked = .867f;
+        private const float HoldSeconds = .45f;
+
+        private readonly Timer _timer = new Timer { Interval = 15 };
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private float _phase, _shown, _target, _held;
+        private bool _measured, _finishing;
+        /// <summary>Lo que viene cuando la descarga anterior acabe de llenarse: otra descarga (0..1) o esperar (-1).</summary>
+        private float _next;
+
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+
+        public InkProgressBar()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
-            ForeColor = Theme.Washi;
-            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            _timer.Tick += (s, e) =>
+            {
+                float dt = Math.Min(.05f, (float)_clock.Elapsed.TotalSeconds);
+                _clock.Restart();
+                if (Advance(dt)) Invalidate();
+            };
         }
 
-        public override Size GetPreferredSize(Size proposed)
+        /// <summary>Empieza de cero, sin total conocido.</summary>
+        public void Reset()
         {
-            var t = TextRenderer.MeasureText(Text ?? "", Font);
-            return new Size(t.Width + Theme.D(58), Math.Max(t.Height, Theme.D(24)) + Theme.D(4));
+            _measured = _finishing = false;
+            _shown = _target = _phase = 0;
+            Style = ProgressBarStyle.Marquee;
+            Invalidate();
         }
 
-        protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
+        /// <summary>Avance de una descarga, de 0 a 1. <paramref name="another"/>: es otra distinta de la anterior.</summary>
+        public void Measure(float done, bool another)
+        {
+            done = Math.Max(0, Math.Min(1, done));
+            if (_finishing) { _next = done; return; }
+            if (!_measured) { _measured = true; _shown = _target = 0; Style = ProgressBarStyle.Continuous; }
+            else if (another) { Finish(done); return; }
+            // Los avances llegan de varios hilos y pueden venir desordenados: nunca se vuelve atrás.
+            _target = Math.Max(_target, done);
+            Value = Minimum + (int)(_target * (Maximum - Minimum));
+        }
+
+        /// <summary>Lo que se está haciendo ahora no tiene total.</summary>
+        public void Wait()
+        {
+            if (!_measured) return;
+            if (_finishing) { _next = -1; return; }
+            Finish(-1);
+        }
+
+        private void Finish(float next)
+        {
+            _finishing = true;
+            _next = next;
+            _held = 0;
+            _target = 1;
+            Value = Maximum;
+        }
+
+        internal bool Advance(float dt)
+        {
+            if (!_measured)
+            {
+                _phase = (_phase + .36f * dt) % 2f;
+                return true;
+            }
+            if (_shown < _target)
+            {
+                float step = Math.Max((_target - _shown) * (1 - (float)Math.Exp(-9 * dt)), .35f * dt);
+                _shown = Math.Min(_target, _shown + step);
+                return true;
+            }
+            if (!_finishing || (_held += dt) < HoldSeconds) return false;
+            float next = _next;
+            Reset();
+            if (next >= 0) Measure(next, false);
+            return true;
+        }
+
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); UpdateTimer(); }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); UpdateTimer(); }
+        private void UpdateTimer() { _timer.Enabled = Visible && IsHandleCreated; }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaintBackground(e);
             var g = e.Graphics;
-            JohtoArt.Quality(g);
-            float w = Theme.F(40), h = Theme.F(22), y = (Height - h) / 2;
-            var r = new RectangleF(1, y, w, h);
-            JohtoArt.Fill(g, Checked ? Theme.Shu : Color.FromArgb(70, 40, 36), r, h / 2);
-            float knob = h - Theme.F(6);
-            using (var b = new SolidBrush(Theme.Washi))
-                g.FillEllipse(b, Checked ? r.Right - knob - Theme.F(3) : r.X + Theme.F(3), y + Theme.F(3), knob, knob);
-            var tr = new Rectangle((int)(w + Theme.F(12)), 0, Width - (int)(w + Theme.F(12)), Height);
-            TextRenderer.DrawText(g, Text, Font, tr, ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
-            if (Focused) using (var pen = new Pen(Color.FromArgb(140, Theme.Gold)) { DashStyle = DashStyle.Dot }) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            Art.Begin(this, g);
+            Art.Image(g, "barra-fondo", X0, Y0);
+            if (!_measured)
+            {
+                // Sin total conocido: la pincelada se pinta y se borra una y otra vez.
+                float ph = _phase < 1 ? _phase : 2 - _phase;
+                ph = ph * ph * (3 - 2 * ph);
+                Art.Image(g, "barra", X0, Y0, .55f, 0, .12f + .88f * ph);
+                return;
+            }
+            float reveal = _shown >= 1 ? 1 : _shown * Inked;
+            Art.Image(g, "barra", X0, Y0, 1f, 0, reveal);
+            var font = Theme.Semi(14);
+            var label = Math.Floor(_shown * 100 + .001) + " %";
+            float tx = X0 + 592 * .495f - Art.Width(label, font) / 2, ty = Y0 + 22;
+            float edge = X0 + 592 * reveal - 3;
+            var saved = g.Save();
+            g.SetClip(new RectangleF(edge, Y0 - 10, 1000, 70), CombineMode.Intersect);
+            Art.Text(g, label, font, Theme.Tinta, tx, ty);
+            g.Restore(saved);
+            saved = g.Save();
+            g.SetClip(new RectangleF(X0 - 10, Y0 - 10, edge - X0 + 10, 70), CombineMode.Intersect);
+            Art.Text(g, label, font, Theme.Crema, tx, ty);
+            g.Restore(saved);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _timer.Dispose();
+            base.Dispose(disposing);
         }
     }
 
-    /// <summary>Lista pintada con desplazamiento por rueda (registro, mods, jugadores).</summary>
-    internal sealed class RowList : Control
+    /// <summary>Lista pintada sobre el pergamino, con desplazamiento por rueda (registro, mods, jugadores).</summary>
+    internal sealed class InkList : Control
     {
-        public int RowHeight { get; set; } = 22;
+        /// <summary>Alto de fila en unidades de diseño.</summary>
+        public float Row { get; set; } = 21;
         public int Count { get; private set; }
         public string EmptyText { get; set; } = "";
-        public Action<Graphics, int, Rectangle> DrawRow { get; set; }
-        private int _offset;
+        /// <summary>(g, índice, x, y, ancho, bajo el ratón) en coordenadas de diseño.</summary>
+        public Action<Graphics, int, float, float, float, bool> DrawRow { get; set; }
+        public bool Bar { get; set; } = true;
+        public float X0 { get; private set; }
+        public float Y0 { get; private set; }
+        public float W0 { get; private set; }
+        public float H0 { get; private set; }
+        private float _offset;
+        private int _hot = -1;
 
-        public RowList()
+        public InkList()
         {
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.Transparent;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
-        private int MaxOffset => Math.Max(0, Count * RowHeight - Height);
+        public void PlaceIn(Sheet s, float x, float y, float w, float h)
+        {
+            X0 = x; Y0 = y; W0 = w; H0 = h;
+            s.Place(this, x, y, w, h);
+            _offset = Math.Min(_offset, MaxOffset);
+            Invalidate();
+        }
+
+        private float MaxOffset => Math.Max(0, Count * Row - H0);
 
         public void SetCount(int count, bool scrollToEnd = false)
         {
@@ -360,10 +676,23 @@ namespace JohtoLauncher.Ui
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            _offset = Math.Max(0, Math.Min(MaxOffset, _offset - Math.Sign(e.Delta) * RowHeight * 3));
+            _offset = Math.Max(0, Math.Min(MaxOffset, _offset - Math.Sign(e.Delta) * Row * 2));
+            Hot(e.Y);
             Invalidate();
             base.OnMouseWheel(e);
         }
+
+        private void Hot(int py)
+        {
+            int i = (int)Math.Floor((py / Theme.K + _offset) / Row);
+            if (i < 0 || i >= Count) i = -1;
+            if (i == _hot) return;
+            _hot = i;
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { Hot(e.Y); base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hot = -1; Invalidate(); base.OnMouseLeave(e); }
 
         protected override void OnMouseEnter(EventArgs e)
         {
@@ -373,38 +702,35 @@ namespace JohtoLauncher.Ui
             base.OnMouseEnter(e);
         }
 
-        protected override void OnResize(EventArgs e) { _offset = Math.Min(_offset, MaxOffset); base.OnResize(e); }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaintBackground(e);
             var g = e.Graphics;
-            JohtoArt.Quality(g);
+            Art.Begin(this, g);
             if (Count == 0)
             {
-                TextRenderer.DrawText(g, EmptyText, Theme.Small, new Rectangle(0, 0, Width - Theme.D(8), Height), Theme.Faint, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                var f = Theme.Cuerpo(12);
+                var lines = Art.Wrap(EmptyText, f, W0 - 8, 3);
+                for (int i = 0; i < lines.Count; i++) Art.Text(g, lines[i], f, Theme.Tinta2, X0 + 2, Y0 + 17 + i * 18);
                 return;
             }
-            int first = _offset / RowHeight;
+            int first = (int)(_offset / Row);
             for (int i = first; i < Count; i++)
             {
-                int y = i * RowHeight - _offset;
-                if (y > Height) break;
-                DrawRow?.Invoke(g, i, new Rectangle(0, y, Width - Theme.D(8), RowHeight));
+                float y = i * Row - _offset;
+                if (y > H0) break;
+                DrawRow?.Invoke(g, i, X0, Y0 + y, W0, i == _hot);
             }
-            if (MaxOffset > 0)
+            if (Bar && MaxOffset > 0)
             {
-                float track = Height, thumb = Math.Max(Theme.F(24), track * Height / (Count * RowHeight));
-                float y = (track - thumb) * _offset / MaxOffset;
-                JohtoArt.Fill(g, Color.FromArgb(90, Theme.Gold), new RectangleF(Width - Theme.F(4), y, Theme.F(3), thumb), Theme.F(1.5f));
+                float thumb = Math.Max(24, H0 * H0 / (Count * Row));
+                float y = Y0 + (H0 - thumb) * _offset / MaxOffset;
+                using (var p = Art.Round(X0 + W0 - 4.5f, Y0, 4, H0, 4))
+                using (var b = new SolidBrush(Color.FromArgb(22, Theme.Tinta))) g.FillPath(b, p);
+                using (var p = Art.Round(X0 + W0 - 4.5f, y, 4, thumb, 4))
+                using (var b = new SolidBrush(Color.FromArgb(120, Theme.Tinta))) g.FillPath(b, p);
             }
         }
-    }
-
-    /// <summary>Etiqueta transparente con el estilo del launcher.</summary>
-    internal static class UiKit
-    {
-        public static Label Label(string text, Font font, Color color, int maxWidth = 0)
-            => new Label { Text = text, Font = font, ForeColor = color, BackColor = Color.Transparent, AutoSize = true, MaximumSize = new Size(maxWidth, 0), Margin = Padding.Empty };
     }
 }

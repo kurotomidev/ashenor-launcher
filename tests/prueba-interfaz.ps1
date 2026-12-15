@@ -33,7 +33,7 @@ function Start-Launcher([string]$data) {
     $p = [Diagnostics.Process]::Start($psi)
     $script:started += $p
     for ($i = 0; $i -lt 100; $i++) {
-        foreach ($h in $D::TopWindows($p.Id)) { if ($D::GetText($h) -eq 'Johto · Launcher') { return @{ Process = $p; Window = $h } } }
+        foreach ($h in $D::TopWindows($p.Id)) { if ($D::GetText($h) -eq 'Ashenor · Launcher') { return @{ Process = $p; Window = $h } } }
         Start-Sleep -Milliseconds 200
     }
     throw "No aparece la ventana del launcher"

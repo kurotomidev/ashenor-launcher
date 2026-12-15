@@ -7,12 +7,15 @@
     <Nullable>disable</Nullable>
     <AssemblyName>Johto Launcher</AssemblyName>
     <RootNamespace>JohtoLauncher</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>Johto Launcher</Product>
     <Description>Launcher autónomo de Johto: Minecraft Java + Fabric + pack del servidor</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Ui\Arte\*.png" LogicalName="Arte.%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Configuration" />
     <Reference Include="System.IO.Compression" />

@@ -16,7 +16,7 @@ namespace JohtoLauncher
             {
                 if (!first && Environment.GetEnvironmentVariable("JOHTO_LAUNCHER_DATA") == null)
                 {
-                    MessageBox.Show("El launcher de Johto ya está abierto.", "Johto", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("El launcher de Ashenor ya está abierto.", "Ashenor", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 Application.EnableVisualStyles();

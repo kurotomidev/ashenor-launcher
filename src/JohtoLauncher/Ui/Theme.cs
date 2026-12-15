@@ -1,67 +1,81 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace JohtoLauncher.Ui
 {
-    /// <summary>Colores, fuentes y escala de pantalla del launcher (inspiración: arte tradicional japonés).</summary>
+    /// <summary>
+    /// Colores, letras y escala del launcher de Ashenor (pergamino quemado y pincelada).
+    /// Toda la interfaz se describe en «coordenadas de diseño»: el pergamino mide 1040 x 650 a escala 1.
+    /// La ventana con los controles es el rectángulo interior (OX, OY, CW, CH); el borde quemado lo pinta EdgeWindow.
+    /// </summary>
     internal static class Theme
     {
         [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
 
-        /// <summary>Factor de escala de la pantalla (1 = 96 ppp, 1,25 = 125 %, 1,5 = 150 %).</summary>
-        public static float S { get; private set; } = 1f;
+        public const int OX = 92, OY = 70, CW = 860, CH = 495;
+        /// <summary>Margen alrededor del pergamino en la imagen (sitio para la sombra).</summary>
+        public const int MX = 40, MY = 35;
+
+        /// <summary>Píxeles por unidad de diseño: la escala de Windows, reducida si el pergamino no cabe en la pantalla.</summary>
+        public static float K { get; private set; } = 1f;
 
         /// <summary>Activa la escala nítida de Windows. Debe llamarse antes de crear la primera ventana.</summary>
         public static void InitDpi()
         {
             try { SetProcessDPIAware(); } catch (Exception) { }
-            try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) S = Math.Max(1f, g.DpiX / 96f); } catch (Exception) { S = 1f; }
+            float dpi = 1f;
+            try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = Math.Max(1f, g.DpiX / 96f); } catch (Exception) { }
+            var area = Screen.PrimaryScreen.WorkingArea;
+            K = Math.Min(dpi, Math.Min(area.Width / 1050f, area.Height / 660f));
         }
 
-        public static int D(float v) => (int)Math.Round(v * S);
-        public static float F(float v) => v * S;
+        public static int X(float x) => (int)Math.Round((x - OX) * K);
+        public static int Y(float y) => (int)Math.Round((y - OY) * K);
+        public static Rectangle R(float x, float y, float w, float h) => Rectangle.FromLTRB(X(x), Y(y), X(x + w), Y(y + h));
 
-        // Paleta: sumi (tinta), urushi (laca), shu (bermellón), beni (carmesí), kin (oro), washi (papel).
-        public static readonly Color Sumi = Color.FromArgb(20, 10, 11);
-        public static readonly Color SumiDeep = Color.FromArgb(14, 6, 7);
-        public static readonly Color Lacquer = Color.FromArgb(30, 14, 15);
-        public static readonly Color LacquerHi = Color.FromArgb(44, 20, 20);
-        public static readonly Color Line = Color.FromArgb(62, 32, 30);
-        public static readonly Color Shu = Color.FromArgb(217, 69, 43);
-        public static readonly Color Beni = Color.FromArgb(176, 30, 60);
-        public static readonly Color Plum = Color.FromArgb(92, 31, 74);
-        public static readonly Color Urushi = Color.FromArgb(142, 28, 24);
-        public static readonly Color Gold = Color.FromArgb(212, 165, 55);
-        public static readonly Color GoldSoft = Color.FromArgb(232, 196, 120);
-        public static readonly Color Washi = Color.FromArgb(245, 230, 200);
-        public static readonly Color Muted = Color.FromArgb(184, 153, 134);
-        public static readonly Color Faint = Color.FromArgb(122, 92, 80);
-        public static readonly Color Matcha = Color.FromArgb(120, 200, 120);
-        public static readonly Color Ai = Color.FromArgb(52, 72, 120);
-        public static readonly Color Ok = Color.FromArgb(140, 214, 150);
-        public static readonly Color Warn = Color.FromArgb(240, 180, 80);
-        public static readonly Color Bad = Color.FromArgb(255, 120, 100);
-        public static readonly Color Field = Color.FromArgb(18, 8, 9);
+        public static readonly Color Tinta = Color.FromArgb(0x23, 0x1C, 0x19);
+        public static readonly Color Tinta2 = Color.FromArgb(0x5E, 0x4F, 0x47);
+        public static readonly Color Tinta3 = Color.FromArgb(0x8C, 0x7A, 0x6F);
+        public static readonly Color Crema = Color.FromArgb(0xF8, 0xEB, 0xDD);
+        public static readonly Color Rojo = Color.FromArgb(0xA8, 0x26, 0x1A);
+        public static readonly Color Sol = Color.FromArgb(0xC2, 0x3B, 0x22);
+        public static readonly Color Naranja = Color.FromArgb(0xE2, 0x69, 0x1D);
+        public static readonly Color Ocre = Color.FromArgb(0xB8, 0x74, 0x1F);
+        public static readonly Color Verde = Color.FromArgb(0x4F, 0x7A, 0x36);
+        public static readonly Color Papel = Color.FromArgb(0xF4, 0xD8, 0xC3);
+        public static readonly Color Campo = Color.FromArgb(0xF8, 0xE6, 0xD7);
 
-        public static Font Font(float pt, bool semibold = false, FontStyle style = FontStyle.Regular)
-            => new Font(semibold ? "Yu Gothic UI Semibold" : "Yu Gothic UI", pt, style);
+        public static readonly Color Ok = Verde;
+        public static readonly Color Warn = Color.FromArgb(0x8E, 0x55, 0x0E);
+        public static readonly Color Bad = Rojo;
 
-        /// <summary>Gótica japonesa fina para los títulos grandes.</summary>
-        public static Font Light(float pt) => new Font("Yu Gothic UI Light", pt);
+        public static readonly Color[] Sellos = { Sol, Naranja, Ocre };
 
-        public static readonly Font Body = Font(9.75f);
-        public static readonly Font Small = Font(8.75f);
-        public static readonly Font SmallSemi = Font(8.75f, true);
-        public static readonly Font BodySemi = Font(9.75f, true);
-        public static readonly Font Heading = Font(13f, true);
-        public static readonly Font Title = Light(15f);
-        public static readonly Font Welcome = Light(22f);
-        public static readonly Font PageTitle = Light(21f);
-        public static readonly Font ColumnTitle = Font(14f, true);
+        private static readonly Dictionary<string, Font> Fonts = new Dictionary<string, Font>();
+
+        private static Font Get(string family, float px, FontStyle style, string fallback)
+        {
+            var key = family + "|" + px + "|" + style;
+            if (Fonts.TryGetValue(key, out var f)) return f;
+            f = new Font(family, px, style, GraphicsUnit.Pixel);
+            if (fallback != null && !string.Equals(f.Name, family, StringComparison.OrdinalIgnoreCase))
+            {
+                f.Dispose();
+                f = new Font(fallback, px * 0.82f, style, GraphicsUnit.Pixel);
+            }
+            Fonts[key] = f;
+            return f;
+        }
+
+        // Tamaños en unidades de diseño: se pintan con la transformación de Art.Begin.
+        public static Font Pincel(float px) => Get("Ink Free", px, FontStyle.Bold, "Segoe Print");
+        public static Font Cuerpo(float px) => Get("Yu Gothic UI", px, FontStyle.Regular, null);
+        public static Font Semi(float px) => Get("Yu Gothic UI Semibold", px, FontStyle.Regular, null);
+        public static Font Mono(float px) => Get("Consolas", px, FontStyle.Regular, null);
         // Las fuentes japonesas dibujan «\» como «¥»: los textos con rutas de Windows usan Segoe UI.
-        public static readonly Font PathBody = new Font("Segoe UI", 9.75f);
-        public static readonly Font PathSmall = new Font("Segoe UI", 8.75f);
-        public static readonly Font Mono = new Font("Consolas", 9.25f);
+        public static Font Para(string text, float px) => text != null && text.IndexOf('\\') >= 0 ? Get("Segoe UI", px, FontStyle.Regular, null) : Cuerpo(px);
     }
 }
