@@ -6,7 +6,7 @@ namespace JohtoLauncher.Core
 {
     public sealed class ServerAddress
     {
-        public const string Default = "127.0.0.1:25565";
+        public const string Default = "127.0.0.1:25566";
         public const int DefaultPort = 25565;
 
         public ServerAddress(string host, int port)

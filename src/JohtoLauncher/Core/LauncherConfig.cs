@@ -16,6 +16,9 @@ namespace JohtoLauncher.Core
         /// <summary>Al pulsar Jugar, entrar directamente al servidor.</summary>
         public bool JoinDirectly { get; set; } = true;
 
+        /// <summary>Chispas y ceniza volando en la ventana del launcher.</summary>
+        public bool Particles { get; set; } = true;
+
         /// <summary>Memoria para Minecraft en MB; 0 = automática.</summary>
         public int MemoryMb { get; set; }
     }

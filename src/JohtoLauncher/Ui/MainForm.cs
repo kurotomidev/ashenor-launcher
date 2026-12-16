@@ -35,6 +35,7 @@ namespace JohtoLauncher.Ui
         private readonly List<NavButton> _nav = new List<NavButton>();
         private readonly GlyphButton _minimize = new GlyphButton { Text = "Minimizar", Glyph = "min", X0 = 896, Y0 = 84, Side = 17, Ink = Theme.Tinta, TabStop = false };
         private readonly GlyphButton _close = new GlyphButton { Text = "Cerrar", Glyph = "cerrar", X0 = 925, Y0 = 84, Side = 17, Ink = Theme.Tinta, TabStop = false };
+        private readonly InkCheck _particles = new InkCheck { Name = "particulas", Text = "Partículas", X1 = 880, Y0 = 85 };
 
         // --- Inicio (los que tienen Name los usan las pruebas) ---
         private readonly InkLabel _title = new InkLabel { Name = "estadoTitulo", Brush = true, Px = 33, X0 = 340, Baseline = 156, Span = 342, ForeColor = Theme.Tinta };
@@ -51,6 +52,8 @@ namespace JohtoLauncher.Ui
         private readonly TabButton _logAll = new TabButton { Text = "Todo", Active = true };
         private readonly TabButton _logErrors = new TabButton { Text = "Errores" };
         private readonly LinkButton _logOpen = new LinkButton { Text = "Abrir registro", Px = 11.5f, X0 = 918, RightAligned = true };
+        private readonly LinkButton _logCopy = new LinkButton { Name = "copiarRegistro", Text = "Copiar", Glyph = "copiar", Px = 11.5f, RightAligned = true };
+        private readonly System.Windows.Forms.Timer _copiedTimer = new System.Windows.Forms.Timer { Interval = 1600 };
         private readonly InkList _log = new InkList { EmptyText = "Aquí aparecerá lo que va haciendo el launcher." };
         private readonly InkList _playerList = new InkList { Row = 31 };
         private readonly GlyphButton _refresh = new GlyphButton { Text = "Volver a comprobar el servidor", Glyph = "recargar", Y0 = 140, Side = 15 };
@@ -61,24 +64,24 @@ namespace JohtoLauncher.Ui
 
         // --- Ajustes ---
         private readonly TextBox _address = Field("direccion", 12.5f);
-        private readonly InkLabel _addressKind = new InkLabel { Name = "tipoDireccion", Px = 11, X0 = 402, Baseline = 246, Span = 210, RightAligned = true };
+        private readonly InkLabel _addressKind = new InkLabel { Name = "tipoDireccion", Px = 11.5f, X0 = 402, Baseline = 246, Span = 210, RightAligned = true };
         private readonly GlyphButton _copy = new GlyphButton { Name = "copiarDireccion", Text = "Copiar", Glyph = "copiar", X0 = 586, Y0 = 263, Fill = Theme.Campo };
         private readonly StrokeButton _save = new StrokeButton { Name = "guardarDireccion", Text = "Guardar", Stroke = "guardar", X0 = 334, Y0 = 302 };
         private readonly LinkButton _reset = new LinkButton { Name = "usarEsteEquipo", Text = "Restablecer", X0 = 482, Baseline = 325 };
         private readonly InkLabel _serverStatus = new InkLabel { Name = "estadoServidor", Px = 12, X0 = 359, Baseline = 366, Span = 168 };
         private readonly LinkButton _checkServer = new LinkButton { Name = "comprobarServidor", Text = "Comprobar", Px = 12, X0 = 612, Baseline = 366, RightAligned = true };
-        private readonly InkLabel _gameDir = new InkLabel { Mono = true, Px = 11, X0 = 648, Baseline = 334, Span = 280, ForeColor = Theme.Tinta };
+        private readonly InkLabel _gameDir = new InkLabel { Mono = true, Px = 11.5f, X0 = 648, Baseline = 334, Span = 280, ForeColor = Theme.Tinta };
         private readonly LinkButton _openFolder = new LinkButton { Name = "abrirCarpeta", Text = "Abrir carpeta", Glyph = "carpeta", X0 = 648, Baseline = 366 };
         private readonly SunMoonCheck _join = new SunMoonCheck { Name = "entrarDirecto", Text = "Entrar directamente en Ashenor al pulsar Jugar", X0 = 340, Y0 = 410 };
         private readonly TextBox _manifestUrl = Field("urlManifiesto", 12);
         private readonly StrokeButton _saveUrl = new StrokeButton { Name = "guardarUrl", Text = "Guardar", Stroke = "guardar-corto", X0 = 640, Y0 = 479 };
         private readonly LinkButton _resetUrl = new LinkButton { Name = "restablecerUrl", Text = "Restablecer", X0 = 768, Baseline = 502 };
-        private readonly InkLabel _urlStatus = new InkLabel { Name = "estadoUrl", Px = 11, X0 = 342, Baseline = 527, Span = 576 };
-        private readonly InkLabel _info = new InkLabel { Name = "info", Px = 10.5f, X0 = 342, Baseline = 546, Span = 576, ForeColor = Theme.Tinta3 };
+        private readonly InkLabel _urlStatus = new InkLabel { Name = "estadoUrl", Px = 11.5f, X0 = 342, Baseline = 527, Span = 576 };
+        private readonly InkLabel _info = new InkLabel { Name = "info", Px = 11.5f, X0 = 342, Baseline = 546, Span = 576, ForeColor = Theme.Tinta3 };
 
         // --- Cuenta, en el lateral ---
-        private readonly LinkButton _switchAccount = new LinkButton { Name = "cambiarCuenta", Text = "Cambiar", Px = 10.5f, X0 = 162, Baseline = 512 };
-        private readonly LinkButton _logout = new LinkButton { Name = "cerrarSesion", Text = "Cerrar sesión", Px = 10.5f, Baseline = 512 };
+        private readonly LinkButton _switchAccount = new LinkButton { Name = "cambiarCuenta", Text = "Cambiar", Px = 11.5f, X0 = 162, Baseline = 512 };
+        private readonly LinkButton _logout = new LinkButton { Name = "cerrarSesion", Text = "Cerrar sesión", Px = 11.5f, Baseline = 512 };
         private StoredAccount _acc;
 
         private readonly System.Windows.Forms.Timer _logTimer = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -125,6 +128,7 @@ namespace JohtoLauncher.Ui
             ResizeRedraw = true;
             MaximizeBox = false;
             ClientSize = Art.Inner.Size;
+            Fire.Particles = service.Particles;
             if (Environment.GetEnvironmentVariable("JOHTO_LAUNCHER_MINIMIZED") == "1") WindowState = FormWindowState.Minimized;
             else { _opening = true; Opacity = 0; }
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
@@ -169,7 +173,10 @@ namespace JohtoLauncher.Ui
             }
             _minimize.Bounds = Theme.R(892, 80, 25, 25);
             _close.Bounds = Theme.R(921, 80, 25, 25);
-            Controls.AddRange(new Control[] { _minimize, _close, _switchAccount, _logout });
+            _particles.Checked = _service.Particles;
+            _particles.Bounds = _particles.Place();
+            _tips.SetToolTip(_particles, "Chispas y ceniza volando");
+            Controls.AddRange(new Control[] { _minimize, _close, _particles, _switchAccount, _logout });
 
             BuildHome();
             BuildMods();
@@ -196,10 +203,13 @@ namespace JohtoLauncher.Ui
                 Art.Text(g, text, Theme.Semi(13), c, 750, 511);
             };
             _log.DrawRow = DrawLogRow;
+            _log.RowText = i => LogTime(i) + Brand(_logShown[i][1]);
+            _log.CharsShown = i => LogTime(i).Length + LogShownText(i).TrimEnd('…').Length;
+            _log.CharX = LogCharX;
             _playerList.DrawRow = DrawPlayerRow;
             _home.Controls.AddRange(new Control[] {
                 _title, _detail, _message, _account, _main, _login, _prepare, _openFolderHome, _cancel, _progress, _progressText,
-                _logAll, _logErrors, _logOpen, _log, _playerList, _refresh });
+                _logAll, _logErrors, _logCopy, _logOpen, _log, _playerList, _refresh });
             _title.Refit();
             _home.Place(_progress, 330, 238, 600, 50);
             _home.Place(_login, 328, 232, 334, 58);
@@ -294,7 +304,7 @@ namespace JohtoLauncher.Ui
             _main.Visible = rest;
             _prepare.Visible = !busy && !_failed;
             _openFolderHome.Visible = rest;
-            _logAll.Visible = _logErrors.Visible = _logOpen.Visible = rest;
+            _logAll.Visible = _logErrors.Visible = _logCopy.Visible = _logOpen.Visible = rest;
             _account.Visible = !_service.LoginConfigured && !busy;
 
             float links = 513;
@@ -337,6 +347,7 @@ namespace JohtoLauncher.Ui
                 _home.Place(_logErrors, _logErrors.X0, _logErrors.Y0, 66, 24);
                 _logOpen.Baseline = _activityTop + 18.5f;
                 _logOpen.PlaceIn(_home);
+                PlaceLogCopy();
                 float top = _activityTop + 43, height = (float)Math.Floor((530 - top) / _log.Row) * _log.Row;
                 _log.Visible = height >= 21;
                 _log.Bar = true;
@@ -376,8 +387,8 @@ namespace JohtoLauncher.Ui
             Art.Avatar(g, 123, 484, 30, name ?? "?", name != null ? Theme.Sol : Theme.Tinta3);
             var bold = Theme.Semi(13);
             Art.Text(g, Art.Fit(name ?? "Sin sesión", bold, 150), bold, Theme.Tinta, 162, 497);
-            if (name == null) Art.Text(g, "Cuenta de Microsoft", Theme.Cuerpo(10.5f), Theme.Tinta2, 162, 512);
-            else if (_service.LoginConfigured) Art.Text(g, "·", Theme.Cuerpo(10.5f), Theme.Tinta2, 162 + _switchAccount.ContentWidth + 3.5f, 512);
+            if (name == null) Art.Text(g, "Cuenta de Microsoft", Theme.Cuerpo(11.5f), Theme.Tinta2, 162, 512);
+            else if (_service.LoginConfigured) Art.Text(g, "·", Theme.Cuerpo(11.5f), Theme.Tinta2, 162 + _switchAccount.ContentWidth + 3.5f, 512);
             g.Restore(saved);
             base.OnPaint(e);
         }
@@ -428,7 +439,7 @@ namespace JohtoLauncher.Ui
             {
                 Art.Text(g, "Actividad", Theme.Pincel(22), Theme.Tinta, 342, _activityTop + 20);
                 Art.Rule(g, 342, _activityTop + 34, 576);
-                Art.Text(g, $"v{LauncherService.Version} · Fabric 1.21.1", Theme.Cuerpo(10.5f), Theme.Tinta3, 342, 548);
+                Art.Text(g, $"v{LauncherService.Version} · Fabric 1.21.1", Theme.Cuerpo(11.5f), Theme.Tinta3, 342, 548);
             }
             PaintServer(g);
         }
@@ -619,6 +630,13 @@ namespace JohtoLauncher.Ui
             };
             _resetUrl.Click += (s, e) => { _service.ResetManifestUrl(); ShowManifestUrl(); };
 
+            _particles.CheckedChanged += (s, e) =>
+            {
+                Fire.Particles = _particles.Checked;
+                Try(() => _service.Particles = _particles.Checked);
+            };
+            _logCopy.Click += (s, e) => CopyLog();
+            _copiedTimer.Tick += (s, e) => { _copiedTimer.Stop(); _logCopy.Shown = null; PlaceLogCopy(); };
             _logAll.Click += (s, e) => SetLogFilter(false);
             _logErrors.Click += (s, e) => SetLogFilter(true);
             _logOpen.Click += (s, e) => Try(() => { if (File.Exists(_service.LogFile)) Process.Start(new ProcessStartInfo(_service.LogFile) { UseShellExecute = true }); });
@@ -1005,6 +1023,7 @@ namespace JohtoLauncher.Ui
             _logOnlyErrors = onlyErrors;
             _logAll.Active = !onlyErrors;
             _logErrors.Active = onlyErrors;
+            _log.ClearSelection();
             ApplyLogFilter();
             _log.ScrollToEnd();
         }
@@ -1046,7 +1065,10 @@ namespace JohtoLauncher.Ui
                             }
                         }
                     }
+                var before = _logLines;
                 _logLines = lines.Count > 400 ? lines.GetRange(lines.Count - 400, 400) : lines;
+                // Lo seleccionado sigue valiendo mientras sólo se añadan líneas al final.
+                if (before.Count > _logLines.Count || before.Count > 0 && (before[0][0] != _logLines[0][0] || before[0][1] != _logLines[0][1])) _log.ClearSelection();
                 bool first = _logShown.Count == 0;
                 ApplyLogFilter();
                 if (first || Busy) _log.ScrollToEnd();
@@ -1057,9 +1079,65 @@ namespace JohtoLauncher.Ui
         private void DrawLogRow(Graphics g, int i, float x, float y, float w, bool hot)
         {
             var l = _logShown[i];
-            var f = Theme.Mono(11);
+            var f = Theme.Mono(11.5f);
             Art.Text(g, l[0], f, Theme.Tinta3, x + 2, y + 15);
-            Art.Text(g, Art.Fit(Brand(l[1]), f, w - 76), f, IsError(l[1]) ? Theme.Rojo : Theme.Tinta2, x + 66, y + 15);
+            Art.Text(g, LogShownText(i), f, IsError(l[1]) ? Theme.Rojo : Theme.Tinta2, x + 66, y + 15);
+        }
+
+        private string LogTime(int i) => _logShown[i][0] + "  ";
+
+        private string LogShownText(int i) => Art.Fit(Brand(_logShown[i][1]), Theme.Mono(11.5f), _log.W0 - 76);
+
+        private float LogCharX(int i, int n)
+        {
+            var f = Theme.Mono(11.5f);
+            int time = LogTime(i).Length;
+            if (n <= 0) return 2;
+            if (n < time) return 2 + Art.Width(_logShown[i][0].Substring(0, Math.Min(n, _logShown[i][0].Length)), f);
+            var text = LogShownText(i);
+            return 66 + Art.Width(text.Substring(0, Math.Min(n - time, text.Length)), f);
+        }
+
+        /// <summary>Lo que se lleva «Copiar»: el registro entero, con el detalle de los errores; en «Errores», sólo ésos.</summary>
+        private string LogToCopy()
+        {
+            if (_logOnlyErrors) return string.Join("\r\n", _logShown.Select(l => l[0] + "  " + Brand(l[1])));
+            if (!File.Exists(_service.LogFile)) return "";
+            using (var fs = new FileStream(_service.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                const int tail = 512 * 1024;
+                bool cut = fs.Length > tail;
+                if (cut) fs.Seek(-tail, SeekOrigin.End);
+                using (var reader = new StreamReader(fs, Encoding.UTF8))
+                {
+                    if (cut) reader.ReadLine();
+                    return reader.ReadToEnd();
+                }
+            }
+        }
+
+        private void CopyLog()
+        {
+            string said = "Copiado";
+            try
+            {
+                var text = LogToCopy();
+                if (string.IsNullOrWhiteSpace(text)) said = "No hay nada";
+                else Clipboard.SetText(text);
+            }
+            catch (Exception) { said = "No se ha podido"; }
+            _logCopy.Shown = said;
+            PlaceLogCopy();
+            _copiedTimer.Stop();
+            _copiedTimer.Start();
+        }
+
+        private void PlaceLogCopy()
+        {
+            _logCopy.X0 = 918 - _logOpen.ContentWidth - 18;
+            _logCopy.Baseline = _logOpen.Baseline;
+            _logCopy.PlaceIn(_home);
+            _logCopy.Invalidate();
         }
 
         // ---------------- Utilidades ----------------
@@ -1083,7 +1161,7 @@ namespace JohtoLauncher.Ui
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { _logTimer.Dispose(); _serverTimer.Dispose(); _tips.Dispose(); }
+            if (disposing) { _logTimer.Dispose(); _serverTimer.Dispose(); _copiedTimer.Dispose(); _tips.Dispose(); }
             base.Dispose(disposing);
         }
     }

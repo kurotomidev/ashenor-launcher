@@ -46,7 +46,7 @@ namespace JohtoLauncher.Core
     /// </summary>
     public sealed class AppDefaults
     {
-        public const string LocalManifestUrl = "http://127.0.0.1:8088/manifest.json";
+        public const string LocalManifestUrl = "http://127.0.0.1:8089/manifest.json";
 
         public string ManifestUrl { get; set; } = LocalManifestUrl;
         public string ServerAddress { get; set; } = Core.ServerAddress.Default;

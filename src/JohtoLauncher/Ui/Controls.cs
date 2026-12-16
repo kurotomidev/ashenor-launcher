@@ -500,6 +500,82 @@ namespace JohtoLauncher.Ui
         }
     }
 
+    /// <summary>Casilla pequeña con su texto a la izquierda. X1: borde derecho de la casilla, en coordenadas de diseño.</summary>
+    internal sealed class InkCheck : CheckBox
+    {
+        private const float Side = 15;
+        private readonly Timer _timer = new Timer { Interval = 15 };
+        private readonly Stopwatch _clock = new Stopwatch();
+        private float _on, _lit;
+        private bool _hover;
+
+        public float X1 { get; set; }
+        public float Y0 { get; set; }
+
+        public InkCheck()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            UseMnemonic = false;
+            TabStop = false;
+            _timer.Tick += (s, e) =>
+            {
+                float dt = Math.Min(.05f, (float)_clock.Elapsed.TotalSeconds);
+                _clock.Restart();
+                float on = Checked ? 1 : 0, lit = _hover ? 1 : 0;
+                _on = on > _on ? Math.Min(on, _on + dt / .22f) : Math.Max(on, _on - dt / .22f);
+                _lit = lit > _lit ? Math.Min(lit, _lit + dt / .2f) : Math.Max(lit, _lit - dt / .2f);
+                if (_on == on && _lit == lit) _timer.Stop();
+                Invalidate();
+            };
+        }
+
+        public Rectangle Place() => Theme.R(X1 - Side - 7 - Art.Width(Text, Theme.Cuerpo(11.5f)) - 4, Y0 - 5, Side + 7 + Art.Width(Text, Theme.Cuerpo(11.5f)) + 7, Side + 10);
+
+        private void Animate()
+        {
+            if (IsHandleCreated && Visible)
+            {
+                if (!_timer.Enabled) { _clock.Restart(); _timer.Start(); }
+            }
+            else _on = Checked ? 1 : 0;
+            Invalidate();
+        }
+
+        protected override void OnCheckedChanged(EventArgs e) { base.OnCheckedChanged(e); Animate(); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Animate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Animate(); }
+        protected override void OnPaintBackground(PaintEventArgs e) { }
+
+        private static float Ease(float t) => t * t * (3 - 2 * t);
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Art.Begin(this, g);
+            float on = Ease(_on), lit = Ease(_lit), x = X1 - Side;
+            var ink = Theme.Tinta2;
+            var strong = Theme.Tinta;
+            var c = Color.FromArgb((int)(ink.R + (strong.R - ink.R) * lit), (int)(ink.G + (strong.G - ink.G) * lit), (int)(ink.B + (strong.B - ink.B) * lit));
+            var font = Theme.Cuerpo(11.5f);
+            Art.Text(g, Text, font, c, x - 7 - Art.Width(Text, font), Y0 + 11.5f);
+            using (var p = Art.Round(x + .6f, Y0 + .6f, Side - 1.2f, Side - 1.2f, 4))
+            using (var fill = new SolidBrush(Color.FromArgb((int)(255 * on + 16 * lit * (1 - on)), Theme.Tinta)))
+            using (var pen = new Pen(Color.FromArgb((int)(150 + 80 * Math.Max(lit, on)), Theme.Tinta), 1.2f))
+            {
+                g.FillPath(fill, p);
+                g.DrawPath(pen, p);
+            }
+            if (on > .02f) Art.Icon(g, "ok", x + 2.5f, Y0 + 2.5f, 10, Color.FromArgb((int)(255 * on), Theme.Crema));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _timer.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
     /// <summary>
     /// Barra de descarga: la pincelada de fuego se va cargando, con el porcentaje dentro. Sigue siendo ProgressBar.
     /// Lo que se ve sigue con suavidad a lo que se le dice, y una descarga que acaba llega siempre al 100 % antes de
@@ -648,6 +724,149 @@ namespace JohtoLauncher.Ui
         private float _offset;
         private int _hot = -1;
 
+        // Selección de texto. Sólo existe si se da RowText: el texto entero de cada fila.
+        public Func<int, string> RowText { get; set; }
+        /// <summary>Dónde cae, desde la izquierda de la lista, el borde izquierdo del carácter n de la fila.</summary>
+        public Func<int, int, float> CharX { get; set; }
+        /// <summary>Cuántos caracteres de la fila se ven (el resto va en «…»).</summary>
+        public Func<int, int> CharsShown { get; set; }
+        private int _aRow = -1, _aChar, _bRow, _bChar;
+        private bool _selecting;
+        private Timer _drag;
+        private Point _mouse;
+
+        public bool HasSelection => _aRow >= 0 && (_aRow != _bRow || _aChar != _bChar);
+
+        public void ClearSelection()
+        {
+            if (_aRow < 0) return;
+            _aRow = -1;
+            Invalidate();
+        }
+
+        public void SelectAll()
+        {
+            if (RowText == null || Count == 0) return;
+            _aRow = 0; _aChar = 0; _bRow = Count - 1; _bChar = RowText(_bRow).Length;
+            Invalidate();
+        }
+
+        private void Ends(out int r0, out int c0, out int r1, out int c1)
+        {
+            bool forward = _aRow < _bRow || _aRow == _bRow && _aChar <= _bChar;
+            r0 = forward ? _aRow : _bRow; c0 = forward ? _aChar : _bChar;
+            r1 = forward ? _bRow : _aRow; c1 = forward ? _bChar : _aChar;
+        }
+
+        public string SelectedText
+        {
+            get
+            {
+                if (!HasSelection || RowText == null) return "";
+                Ends(out int r0, out int c0, out int r1, out int c1);
+                var sb = new System.Text.StringBuilder();
+                for (int r = r0; r <= r1 && r < Count; r++)
+                {
+                    var t = RowText(r);
+                    int from = r == r0 ? Math.Min(c0, t.Length) : 0, to = r == r1 ? Math.Min(c1, t.Length) : t.Length;
+                    if (r > r0) sb.Append("\r\n");
+                    sb.Append(t, from, Math.Max(0, to - from));
+                }
+                return sb.ToString();
+            }
+        }
+
+        private void At(Point p, out int row, out int ch)
+        {
+            float x = p.X / Theme.K, y = p.Y / Theme.K + _offset;
+            row = (int)Math.Floor(y / Row);
+            if (row < 0) { row = 0; ch = 0; return; }
+            if (row >= Count) { row = Count - 1; ch = RowText(row).Length; return; }
+            int shown = CharsShown(row);
+            ch = 0;
+            while (ch < shown && (CharX(row, ch) + CharX(row, ch + 1)) / 2 < x) ch++;
+            // Llegar al final de una fila recortada es llevársela entera.
+            if (ch >= shown) ch = RowText(row).Length;
+        }
+
+        private void DragTo(Point p)
+        {
+            At(p, out _bRow, out _bChar);
+            Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (RowText == null || e.Button != MouseButtons.Left) return;
+            Focus();
+            if (Count == 0 || Bar && MaxOffset > 0 && e.X / Theme.K > W0 - 8) { ClearSelection(); return; }
+            _selecting = true;
+            _mouse = e.Location;
+            At(e.Location, out _aRow, out _aChar);
+            _bRow = _aRow; _bChar = _aChar;
+            if (_drag == null)
+            {
+                // Arrastrando por encima o por debajo de la lista, la lista se desplaza sola.
+                _drag = new Timer { Interval = 40 };
+                _drag.Tick += (s, a) =>
+                {
+                    float over = _mouse.Y < 0 ? _mouse.Y : Math.Max(0, _mouse.Y - Height);
+                    if (over == 0 || !_selecting) return;
+                    _offset = Math.Max(0, Math.Min(MaxOffset, _offset + Math.Max(-Row * 2, Math.Min(Row * 2, over * .4f))));
+                    DragTo(_mouse);
+                };
+            }
+            _drag.Start();
+            Invalidate();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            _selecting = false;
+            _drag?.Stop();
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (RowText == null || Count == 0 || e.Button != MouseButtons.Left) return;
+            At(e.Location, out int row, out _);
+            _aRow = _bRow = row; _aChar = 0; _bChar = RowText(row).Length;
+            _selecting = false;
+            Invalidate();
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (RowText == null || !e.Control) return;
+            if (e.KeyCode == Keys.A) { SelectAll(); e.Handled = e.SuppressKeyPress = true; }
+            else if ((e.KeyCode == Keys.C || e.KeyCode == Keys.Insert) && HasSelection)
+            {
+                try { Clipboard.SetText(SelectedText); } catch (System.Runtime.InteropServices.ExternalException) { }
+                e.Handled = e.SuppressKeyPress = true;
+            }
+        }
+
+        private void PaintSelection(Graphics g)
+        {
+            if (!HasSelection || RowText == null) return;
+            Ends(out int r0, out int c0, out int r1, out int c1);
+            using (var b = new SolidBrush(Color.FromArgb(48, Theme.Naranja)))
+                for (int r = r0; r <= r1 && r < Count; r++)
+                {
+                    float y = r * Row - _offset;
+                    if (y + Row < 0 || y > H0) continue;
+                    int shown = CharsShown(r);
+                    float from = CharX(r, r == r0 ? Math.Min(c0, shown) : 0);
+                    float to = CharX(r, r == r1 ? Math.Min(c1, shown) : shown);
+                    if (r != r1) to += 5;
+                    if (to > from) g.FillRectangle(b, X0 + from, Y0 + y + 1.5f, to - from, Row - 3);
+                }
+        }
+
         public InkList()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -691,7 +910,16 @@ namespace JohtoLauncher.Ui
             Invalidate();
         }
 
-        protected override void OnMouseMove(MouseEventArgs e) { Hot(e.Y); base.OnMouseMove(e); }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            Hot(e.Y);
+            if (RowText != null)
+            {
+                Cursor = Count > 0 && !(Bar && MaxOffset > 0 && e.X / Theme.K > W0 - 8) || _selecting ? Cursors.IBeam : Cursors.Default;
+                if (_selecting) { _mouse = e.Location; DragTo(e.Location); }
+            }
+            base.OnMouseMove(e);
+        }
         protected override void OnMouseLeave(EventArgs e) { _hot = -1; Invalidate(); base.OnMouseLeave(e); }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -704,6 +932,12 @@ namespace JohtoLauncher.Ui
 
         protected override void OnPaintBackground(PaintEventArgs e) { }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _drag?.Dispose();
+            base.Dispose(disposing);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -715,6 +949,7 @@ namespace JohtoLauncher.Ui
                 for (int i = 0; i < lines.Count; i++) Art.Text(g, lines[i], f, Theme.Tinta2, X0 + 2, Y0 + 17 + i * 18);
                 return;
             }
+            PaintSelection(g);
             int first = (int)(_offset / Row);
             for (int i = first; i < Count; i++)
             {

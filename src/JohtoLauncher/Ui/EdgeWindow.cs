@@ -48,7 +48,7 @@ namespace JohtoLauncher.Ui
         [DllImport("gdi32.dll")] private static extern IntPtr CreateDIBSection(IntPtr dc, ref Header info, int usage, out IntPtr bits, IntPtr section, int offset);
 
         /// <summary>Segundos que tarda el pergamino en dibujarse.</summary>
-        private const float SweepFrom = .22f, SweepTo = 1.85f;
+        private const float SweepFrom = .05f, SweepTo = 1.68f;
 
         private readonly Form _main;
         private readonly Fire _fire;
@@ -69,7 +69,6 @@ namespace JohtoLauncher.Ui
         // Apertura
         private int[] _full;
         private float[] _order;
-        private byte[] _speck;
         private float _introTime;
         private Action _reveal;
         private readonly Random _rng = new Random();
@@ -248,7 +247,6 @@ namespace JohtoLauncher.Ui
                 _full = Pixels(full);
             }
             _order = new float[_w * _h];
-            _speck = new byte[_w * _h];
             float k = Theme.K;
             for (int y = 0; y < _h; y++)
                 for (int x = 0; x < _w; x++)
@@ -257,7 +255,6 @@ namespace JohtoLauncher.Ui
                     if ((uint)_full[i] >> 24 == 0) continue;
                     float n = .62f * Noise.Turned(x / (95 * k), y / (70 * k), 3, .4f) + .25f * Noise.Turned(x / (33 * k), y / (27 * k), 4, 1.1f) + .10f * Noise.Turned(x / (13 * k), y / (13 * k), 6, 1.9f) + .03f * Noise.Turned(x / (4 * k), y / (4 * k), 7, .8f);
                     _order[i] = .76f * x / _w + .05f * y / _h + .30f * n;
-                    _speck[i] = (byte)(255 * (.55f * Noise.Turned(x / (13 * k), y / (9 * k), 8, .9f) + .45f * Noise.Hash(x, y, 2)));
                 }
             _introTime = 0;
             _sinceReveal = 0;
@@ -275,7 +272,7 @@ namespace JohtoLauncher.Ui
             {
                 reveal = _reveal;
                 _reveal = null;
-                _full = null; _order = null; _speck = null;
+                _full = null; _order = null;
                 _fire.Burning = true;
             }
             _revealed = true;
@@ -311,7 +308,7 @@ namespace JohtoLauncher.Ui
                     }
                     if (_revealed && (_sinceReveal += dt) > .15f)
                     {
-                        _full = null; _order = null; _speck = null;
+                        _full = null; _order = null;
                         _fire.Burning = true;
                     }
                 }
@@ -337,8 +334,8 @@ namespace JohtoLauncher.Ui
 
         private void ComposeIntro()
         {
-            float front = Front, ashIn = Noise.Smooth(0, SweepFrom + .1f, _introTime);
-            var full = _full; var order = _order; var speck = _speck; var outp = _work;
+            float front = Front;
+            var full = _full; var order = _order; var outp = _work;
             for (int i = 0; i < full.Length; i++)
             {
                 int c = full[i];
@@ -349,12 +346,10 @@ namespace JohtoLauncher.Ui
                 float r, g, b, al;
                 if (d < 0)
                 {
-                    // Todavía ceniza: la silueta del pergamino en motas grises.
-                    float s = speck[i] / 255f;
+                    // Donde el fuego no ha llegado no hay nada: sólo el resplandor que va por delante de él.
                     float warm = Noise.Smooth(-.045f, 0, d);
-                    al = a / 255f * ashIn * (.10f + .50f * s * s) + warm * .35f * a / 255f;
-                    r = 62 + 40 * s + 190 * warm; g = 52 + 34 * s + 45 * warm; b = 48 + 30 * s - 25 * warm;
-                    outp[i] = (int)(al * 255) << 24 | (int)(Math.Min(255, r) * al) << 16 | (int)(Math.Min(255, g) * al) << 8 | (int)(Math.Max(0, b) * al);
+                    al = .35f * warm * warm * a / 255f;
+                    outp[i] = (int)(al * 255) << 24 | (int)(255 * al) << 16 | (int)(97 * al) << 8 | (int)(23 * al);
                     continue;
                 }
                 al = a / 255f;

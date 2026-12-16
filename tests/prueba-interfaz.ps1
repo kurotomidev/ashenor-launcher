@@ -1,7 +1,7 @@
 ﻿<#
   Prueba del launcher REAL ("Johto Launcher.exe") manejado con mensajes Win32 (tests\WinFormsDriver.cs).
   Usa datos temporales (JOHTO_LAUNCHER_DATA) y la caché de Minecraft de la prueba de integración (JOHTO_MINECRAFT_DIR)
-  para no repetir la descarga de 1 GB. Necesita el servicio del pack en http://127.0.0.1:8088/manifest.json.
+  para no repetir la descarga de 1 GB. Necesita el servicio del pack en http://127.0.0.1:8089/manifest.json (BetaMundos).
 
   Uso: powershell -ExecutionPolicy Bypass -File tests\prueba-interfaz.ps1 [-MinecraftDir <carpeta>]
 #>
@@ -58,14 +58,16 @@ try {
     Check ((Text $app 'botonPrincipal') -eq 'Jugar') "botón principal «Jugar»"
     Check ((Text $app 'cuenta') -like '*Inicio de sesión bloqueado*MicrosoftClientId*') "la cuenta indica el bloqueo y dónde configurarlo"
     Check ($null -eq (El $app 'iniciarSesion')) "sin botón de iniciar sesión mientras falte el ID"
-    Check ((Text $app 'direccion') -eq '127.0.0.1:25565' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8088/manifest.json') "dirección y URL iniciales del administrador"
+    Check ((Text $app 'direccion') -eq '127.0.0.1:25566' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8089/manifest.json') "dirección y URL iniciales del administrador"
 
     Write-Host "2. «Solo preparar»: descarga el pack real y comprueba Minecraft"
+    $pack = (Invoke-RestMethod -TimeoutSec 10 'http://127.0.0.1:8089/manifest.json').files
     Click $app 'preparar'
     Check (WaitFor { (Text $app 'estadoTitulo') -eq 'Johto está preparado' } 900) "preparado: $(Text $app 'estadoTitulo')"
-    Check ((Text $app 'mensaje') -like '*Pack actualizado: 7 archivos descargados*') "mensaje: $(Text $app 'mensaje')"
-    Check (Test-Path (Join-Path $dataA 'instancia\mods\Cobblemon-fabric-1.8.1+1.21.1.jar')) "mods en la instancia propia de Johto"
-    Check ((Get-Content (Join-Path $dataA 'instancia\options.txt') -Raw) -like '*file/Cobblemon-Johto.zip*') "paquete de recursos activado"
+    Check ((Text $app 'mensaje') -like "*Pack actualizado: $($pack.Count) archivos descargados*") "mensaje: $(Text $app 'mensaje')"
+    Check (Test-Path (Join-Path $dataA 'instancia\mods\interfaz-betamundos-*.jar')) "la interfaz de BetaMundos está en la instancia"
+    $missing = @($pack | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataA ('instancia\' + $_.path.Replace('/', '\')))) })
+    Check ($missing.Count -eq 0) "están los $($pack.Count) archivos del pack (faltan $($missing.Count))"
     Stop-Launcher $app
 
     Write-Host "3. Segunda apertura y Jugar: sin descargas; se señala la parte bloqueada del inicio de sesión"
@@ -96,7 +98,7 @@ try {
     $app = Start-Launcher $dataA
     Check ((Text $app 'direccion') -eq '192.168.1.20:25570' -and (Text $app 'urlManifiesto') -eq 'https://johto.example.net/manifest.json') "ambas se conservan al reabrir"
     Click $app 'restablecerUrl'; Click $app 'usarEsteEquipo'
-    Check (WaitFor { (Text $app 'direccion') -eq '127.0.0.1:25565' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8088/manifest.json' } 5) "restablecer vuelve a los valores del administrador"
+    Check (WaitFor { (Text $app 'direccion') -eq '127.0.0.1:25566' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8089/manifest.json' } 5) "restablecer vuelve a los valores del administrador"
     Stop-Launcher $app
 
     Write-Host "5. Equipo limpio con el servicio del pack inaccesible"

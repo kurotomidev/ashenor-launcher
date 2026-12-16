@@ -39,11 +39,11 @@ Otros botones: **Solo preparar** (descarga todo sin abrir el juego), **Cancelar*
 
 ### 1. Servicio del pack
 
-En el equipo anfitrión, abre `..\JohtoBeta\SERVIR-PACK.cmd` (o `..\JohtoBeta\INICIAR.cmd`, que también lo sirve
-junto al servidor). Publica `distribucion\manifest.json` y `distribucion\objects\` en
-`http://127.0.0.1:8088/manifest.json`. Déjalo abierto mientras se juega.
+El pack es el de **BetaMundos**. En el equipo anfitrión, abre `..\BetaMundos\SERVIR-PACK.cmd` (o
+`..\BetaMundos\INICIAR.cmd`, que también lo sirve junto al servidor). Publica `distribucion\pack\manifest.json` y
+`distribucion\pack\objects\` en `http://127.0.0.1:8089/manifest.json`. Déjalo abierto mientras se juega.
 
-Para otros equipos, sirve el mismo contenido de `distribucion\` por **HTTPS** (primero `objects/`, por último
+Para otros equipos, sirve el mismo contenido de `distribucion\pack\` por **HTTPS** (primero `objects/`, por último
 `manifest.json`). El launcher sólo acepta HTTP en el propio equipo (127.0.0.1/localhost).
 
 ### 2. Configurar el launcher antes de repartirlo
@@ -90,9 +90,9 @@ tests\ejecutar-pruebas.cmd
 - **Simuladas** (siempre): servidor HTTP de pruebas con cortes de conexión y archivos incorrectos, y servicios
   de Microsoft/Xbox/Minecraft simulados. Cubren manifiesto, instalación limpia, segunda apertura, actualización
   con retirada de mods, interrupción y reintento, `options.txt`, `servers.dat`, argumentos y cuenta.
-- **Integración real** (si responde `http://127.0.0.1:8088`): pack real del servicio, Minecraft/Fabric/Java
+- **Integración real** (si responde `http://127.0.0.1:8089`): pack real del servicio, Minecraft/Fabric/Java
   descargados de Mojang y Fabric, y arranque real del juego con una **sesión de prueba** y conexión directa.
-  Si no hay servidor de Minecraft en 25565, un receptor simulado comprueba que el cliente se conecta y envía
+  La conexión va al puerto 25599, donde un receptor simulado comprueba que el cliente se conecta y envía
   su nombre. Una conexión con cuenta real requiere el ID de aplicación aprobado.
 - **Ventana del exe real** (`tests\prueba-interfaz.ps1`), manejada con mensajes Win32 y datos temporales.
 

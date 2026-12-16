@@ -90,6 +90,11 @@ namespace JohtoLauncher.Ui
     {
         public static Fire Current { get; set; }
 
+        /// <summary>Si vuelan chispas y ceniza (el check «Partículas»). Las brasas se quedan igual.</summary>
+        public static volatile bool Particles = true;
+        /// <summary>Lo que se ven las partículas, de 0 a 1: al quitarlas o ponerlas, se funden.</summary>
+        private float _air = Particles ? 1 : 0;
+
         /// <summary>Una chispa. Arde durante Hot segundos y después sigue Ash segundos más, ya hecha ceniza.</summary>
         private sealed class Spark
         {
@@ -388,6 +393,7 @@ namespace JohtoLauncher.Ui
         /// <summary>Chispa o pavesa que salta del frente de la animación de apertura.</summary>
         public void FromFront(float x, float y)
         {
+            if (!Particles) return;
             var s = Make(x, y, _rng.Next(3) == 0 ? .05f : Rand(.35f, 1f), Rand(.8f, 1.8f), Rand(1.4f, 2.8f));
             s.Vx = Rand(-30, 130) * K; s.Vy = Rand(-190, -35) * K; s.Drag = 1.1f;
             _sparks.Add(s);
@@ -396,6 +402,9 @@ namespace JohtoLauncher.Ui
         public void Step(float dt)
         {
             _time += dt;
+            bool particles = Particles;
+            _air = particles ? Math.Min(1, _air + dt / .4f) : Math.Max(0, _air - dt / .4f);
+            if (_air <= 0) _sparks.Clear();
             for (int i = _sparks.Count - 1; i >= 0; i--)
             {
                 var s = _sparks[i];
@@ -425,6 +434,7 @@ namespace JohtoLauncher.Ui
             _lit = Math.Min(1, _lit + dt / 1.1f);
             DrawEmbers();
             ComposeGlow();
+            if (!particles) return;
             _spawn += dt * 26 * _lit;
             while (_spawn >= 1)
             {
@@ -535,7 +545,7 @@ namespace JohtoLauncher.Ui
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 foreach (var s in _sparks)
                 {
-                    float inside = Inside(s);
+                    float inside = Inside(s) * _air;
                     if (inside <= .01f) continue;
                     if (s.Age < s.Hot) PaintSpark(g, s, inside);
                     else PaintAsh(g, s, inside);

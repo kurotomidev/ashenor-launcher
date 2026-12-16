@@ -110,6 +110,12 @@ namespace JohtoLauncher.Core
 
         public void ResetServerAddress() { lock (_gate) { _config.ServerAddress = null; _store.Save(_config); } }
 
+        public bool Particles
+        {
+            get { lock (_gate) return _config.Particles; }
+            set { lock (_gate) { _config.Particles = value; _store.Save(_config); } }
+        }
+
         public bool JoinDirectly
         {
             get { lock (_gate) return _config.JoinDirectly; }

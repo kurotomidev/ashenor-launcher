@@ -179,7 +179,7 @@ internal static partial class Program
         var javaVersion = RunCapture(prep.Plan.JavaExe.Replace("javaw.exe", "java.exe"), "-version");
         Check(javaVersion.Contains("\"21."), "Java 21: " + javaVersion.Split('\n')[0].Trim());
         Check(prep.Plan.DataVersion == 3955, "versión de datos de 1.21.1 leída del cliente: " + prep.Plan.DataVersion);
-        Check(InstanceSettings.ReadResourcePacks(svc.Paths.GameDir).Contains("file/Cobblemon-Johto.zip"), "paquete de recursos de Johto activado en options.txt");
+        Check(prep.Manifest.ResourcePacks.All(p => InstanceSettings.ReadResourcePacks(svc.Paths.GameDir).Contains("file/" + p)), "paquetes de recursos del pack activados en options.txt");
         Check(InstanceSettings.ReadServerEntry(svc.Paths.GameDir) == serverAddress, "servidor «Johto» en la lista de Multijugador");
 
         // 2. Segunda apertura
