@@ -26,7 +26,7 @@ namespace JohtoLauncher.Core
     public enum AuthBlock
     {
         None,
-        /// <summary>No hay identificador de aplicación de Johto configurado.</summary>
+        /// <summary>No hay identificador de aplicación de Ashenor configurado.</summary>
         MissingClientId,
         /// <summary>Microsoft no reconoce el identificador o no admite cuentas personales.</summary>
         InvalidClientId,
@@ -133,7 +133,7 @@ namespace JohtoLauncher.Core
         {
             if (string.IsNullOrEmpty(_clientId))
                 throw new AuthException(AuthBlock.MissingClientId, "Microsoft",
-                    "Falta el identificador de aplicación (ID de cliente de Azure) registrado para Johto. El administrador debe escribirlo en MicrosoftClientId, en «Johto Launcher.exe.config».");
+                    "Falta el identificador de aplicación (ID de cliente de Azure) registrado para Ashenor. El administrador debe escribirlo en MicrosoftClientId, en «Ashenor Launcher.exe.config».");
             if (!IsValidClientId(_clientId))
                 throw new AuthException(AuthBlock.InvalidClientId, "Microsoft", "El valor de MicrosoftClientId no es un identificador de aplicación válido (formato 00000000-0000-0000-0000-000000000000).");
         }
@@ -238,7 +238,7 @@ namespace JohtoLauncher.Core
             if (mc.Status == HttpStatusCode.Forbidden || mc.Status == HttpStatusCode.Unauthorized)
             {
                 throw new AuthException(AuthBlock.AppNotApproved, "Minecraft",
-                    "Microsoft y Xbox han aceptado la cuenta, pero Minecraft rechaza el identificador de aplicación de Johto: Mojang aún no lo ha autorizado para Java Edition. "
+                    "Microsoft y Xbox han aceptado la cuenta, pero Minecraft rechaza el identificador de aplicación de Ashenor: Mojang aún no lo ha autorizado para Java Edition. "
                     + "El administrador debe solicitarlo en " + AppRegistrationHelp + ". Mientras tanto puedes preparar el pack.");
             }
             if ((int)mc.Status == 429) throw new AuthException(AuthBlock.Network, "Minecraft", "Demasiados intentos de inicio de sesión. Espera unos minutos.");
@@ -267,7 +267,7 @@ namespace JohtoLauncher.Core
                 var resp = await SendAsync(req, "Minecraft", ct).ConfigureAwait(false);
                 if (resp.Status == HttpStatusCode.NotFound)
                     throw new AuthException(AuthBlock.NoJavaProfile, "Minecraft",
-                        "Esta cuenta no tiene Minecraft: Java Edition (o aún no ha elegido nombre de jugador en minecraft.net). Johto necesita Java Edition.");
+                        "Esta cuenta no tiene Minecraft: Java Edition (o aún no ha elegido nombre de jugador en minecraft.net). Ashenor necesita Java Edition.");
                 if (resp.Status == HttpStatusCode.Unauthorized) throw new AuthException(AuthBlock.SessionExpired, "Minecraft", "La sesión de Minecraft ha caducado.");
                 if (resp.Status != HttpStatusCode.OK) throw new AuthException(AuthBlock.Other, "Minecraft", $"No se pudo leer el perfil de Minecraft ({(int)resp.Status}).");
                 var id = resp.Body.Str("id");
@@ -295,7 +295,7 @@ namespace JohtoLauncher.Core
             var d = description ?? "";
             if (error == "unauthorized_client" || error == "invalid_client" || d.Contains("AADSTS700016") || d.Contains("AADSTS70002") || d.Contains("AADSTS50011"))
                 return new AuthException(AuthBlock.InvalidClientId, "Microsoft",
-                    "Microsoft no acepta el identificador de aplicación de Johto (" + error + "). Comprueba en Azure que admite cuentas personales, tiene el redireccionamiento http://localhost como aplicación de escritorio y permite flujos de cliente público.");
+                    "Microsoft no acepta el identificador de aplicación de Ashenor (" + error + "). Comprueba en Azure que admite cuentas personales, tiene el redireccionamiento http://localhost como aplicación de escritorio y permite flujos de cliente público.");
             return new AuthException(AuthBlock.Other, "Microsoft", "Microsoft ha rechazado el inicio de sesión: " + error + (d.Length > 0 ? " — " + d.Split('\n')[0].Trim() : ""));
         }
 
@@ -452,14 +452,14 @@ namespace JohtoLauncher.Core
             }
             var ok = !query.ContainsKey("error");
             await RespondAsync(stream, 200, ok
-                ? "<h2>Johto: inicio de sesión recibido</h2><p>Ya puedes cerrar esta pestaña y volver al launcher.</p>"
-                : "<h2>Johto: inicio de sesión no completado</h2><p>Vuelve al launcher para ver qué ha pasado.</p>").ConfigureAwait(false);
+                ? "<h2>Ashenor: inicio de sesión recibido</h2><p>Ya puedes cerrar esta pestaña y volver al launcher.</p>"
+                : "<h2>Ashenor: inicio de sesión no completado</h2><p>Vuelve al launcher para ver qué ha pasado.</p>").ConfigureAwait(false);
             return query;
         }
 
         private static async Task RespondAsync(NetworkStream s, int code, string html)
         {
-            var body = Encoding.UTF8.GetBytes("<!DOCTYPE html><html lang=\"es\"><meta charset=\"utf-8\"><title>Johto</title><body style=\"font-family:Segoe UI,sans-serif;margin:3em\">" + html + "</body></html>");
+            var body = Encoding.UTF8.GetBytes("<!DOCTYPE html><html lang=\"es\"><meta charset=\"utf-8\"><title>Ashenor</title><body style=\"font-family:Segoe UI,sans-serif;margin:3em\">" + html + "</body></html>");
             var head = Encoding.ASCII.GetBytes($"HTTP/1.1 {code} {(code == 200 ? "OK" : "Error")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n");
             await s.WriteAsync(head, 0, head.Length).ConfigureAwait(false);
             await s.WriteAsync(body, 0, body.Length).ConfigureAwait(false);

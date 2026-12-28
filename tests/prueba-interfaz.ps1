@@ -1,5 +1,5 @@
 ﻿<#
-  Prueba del launcher REAL ("Johto Launcher.exe") manejado con mensajes Win32 (tests\WinFormsDriver.cs).
+  Prueba del launcher REAL ("Ashenor Launcher.exe") manejado con mensajes Win32 (tests\WinFormsDriver.cs).
   Usa datos temporales (JOHTO_LAUNCHER_DATA) y la caché de Minecraft de la prueba de integración (JOHTO_MINECRAFT_DIR)
   para no repetir la descarga de 1 GB. Necesita el servicio del pack en http://127.0.0.1:8089/manifest.json (BetaMundos).
 
@@ -10,7 +10,7 @@ param(
     [string]$MinecraftDir = (Join-Path ([IO.Path]::GetTempPath()) 'johto-launcher-pruebas\minecraft')
 )
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $Launcher) { $Launcher = Join-Path $here "..\Johto Launcher.exe" }
+if (-not $Launcher) { $Launcher = Join-Path $here "..\Ashenor Launcher.exe" }
 $ErrorActionPreference = 'Stop'
 Add-Type -Path (Join-Path $here 'WinFormsDriver.cs')
 $D = [WinFormsDriver]
@@ -63,7 +63,7 @@ try {
     Write-Host "2. «Solo preparar»: descarga el pack real y comprueba Minecraft"
     $pack = (Invoke-RestMethod -TimeoutSec 10 'http://127.0.0.1:8089/manifest.json').files
     Click $app 'preparar'
-    Check (WaitFor { (Text $app 'estadoTitulo') -eq 'Johto está preparado' } 900) "preparado: $(Text $app 'estadoTitulo')"
+    Check (WaitFor { (Text $app 'estadoTitulo') -eq 'Ashenor está preparado' } 900) "preparado: $(Text $app 'estadoTitulo')"
     Check ((Text $app 'mensaje') -like "*Pack actualizado: $($pack.Count) archivos descargados*") "mensaje: $(Text $app 'mensaje')"
     Check (Test-Path (Join-Path $dataA 'instancia\mods\interfaz-betamundos-*.jar')) "la interfaz de BetaMundos está en la instancia"
     $missing = @($pack | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dataA ('instancia\' + $_.path.Replace('/', '\')))) })
@@ -72,7 +72,7 @@ try {
 
     Write-Host "3. Segunda apertura y Jugar: sin descargas; se señala la parte bloqueada del inicio de sesión"
     $app = Start-Launcher $dataA
-    Check ((Text $app 'estadoTitulo') -eq 'Johto está instalado') "título: $(Text $app 'estadoTitulo')"
+    Check ((Text $app 'estadoTitulo') -eq 'Ashenor está instalado') "título: $(Text $app 'estadoTitulo')"
     $before = (Get-Content (Join-Path $dataA 'launcher.log') -Encoding UTF8 | Where-Object { $_ -like '*descargados*' }).Count
     Click $app 'botonPrincipal'
     Check (WaitFor { (Text $app 'estadoTitulo') -eq 'Preparado, pero falta el inicio de sesión' } 120) "título: $(Text $app 'estadoTitulo')"
@@ -108,7 +108,7 @@ try {
     $app = Start-Launcher $dataB
     Click $app 'botonPrincipal'
     Check (WaitFor { (Text $app 'estadoTitulo') -eq 'No se ha podido completar' } 60) "título: $(Text $app 'estadoTitulo')"
-    Check ((Text $app 'mensaje') -like '*No se puede leer el pack de Johto*Reintentar*') "mensaje: $(Text $app 'mensaje')"
+    Check ((Text $app 'mensaje') -like '*No se puede leer el pack de Ashenor*Reintentar*') "mensaje: $(Text $app 'mensaje')"
     Check (-not (Test-Path (Join-Path $dataB 'instancia\mods'))) "no se ha creado una instancia a medias"
     Check ((Text $app 'botonPrincipal') -eq 'Jugar' -and $D::GetText((El $app 'botonPrincipal')) -ne $null) "se puede reintentar"
     Stop-Launcher $app

@@ -33,7 +33,7 @@ namespace JohtoLauncher.Core
 
     public static class GameLauncher
     {
-        public const string LauncherName = "JohtoLauncher";
+        public const string LauncherName = "AshenorLauncher";
 
         public static LaunchCommand Build(LaunchPlan plan, PlayerSession session, string gameDir, string joinAddress, int memoryMb, string launcherVersion)
         {
@@ -161,7 +161,7 @@ namespace JohtoLauncher.Core
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
 
-        /// <summary>Memoria para el juego según la del equipo: Cobblemon con el paquete de Johto necesita al menos 3 GB.</summary>
+        /// <summary>Memoria para el juego según la del equipo: Cobblemon con el paquete de Ashenor necesita al menos 3 GB.</summary>
         public static int RecommendedMemoryMb()
         {
             var st = new MemoryStatusEx { Length = (uint)Marshal.SizeOf(typeof(MemoryStatusEx)) };
@@ -175,7 +175,7 @@ namespace JohtoLauncher.Core
     /// <summary>Ajustes de la instancia que el launcher mantiene: paquete de recursos activo y servidor en la lista.</summary>
     public static class InstanceSettings
     {
-        /// <summary>Activa los paquetes de recursos de Johto en options.txt sin tocar el resto de opciones.</summary>
+        /// <summary>Activa los paquetes de recursos de Ashenor en options.txt sin tocar el resto de opciones.</summary>
         public static bool EnsureResourcePacks(string gameDir, IEnumerable<string> packNames, int dataVersion)
         {
             var file = Path.Combine(gameDir, "options.txt");
@@ -231,9 +231,9 @@ namespace JohtoLauncher.Core
             return line == null ? new List<string>() : ParseList(line.Substring("resourcePacks:".Length));
         }
 
-        public const string ServerEntryName = "Johto";
+        public const string ServerEntryName = "Ashenor";
 
-        /// <summary>Deja «Johto» con la dirección elegida en la lista de servidores, conservando los demás.</summary>
+        /// <summary>Deja «Ashenor» con la dirección elegida en la lista de servidores, conservando los demás.</summary>
         public static void EnsureServerEntry(string gameDir, string address)
         {
             var file = Path.Combine(gameDir, "servers.dat");

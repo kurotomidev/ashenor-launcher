@@ -190,7 +190,7 @@ namespace JohtoLauncher.Core
             var url = new Uri(ManifestUrlText);
             if (!PackManifest.IsAllowedUrl(url, out var urlError)) throw new InvalidOperationException(urlError);
 
-            Report("Consultando el pack de Johto…");
+            Report("Consultando el pack de Ashenor…");
             string minecraft, loader;
             try
             {
@@ -201,7 +201,7 @@ namespace JohtoLauncher.Core
             {
                 // Sin conexión con el servicio del pack: se puede jugar con la versión instalada si está completa.
                 if (!Sync.VerifyInstalled(out var problem))
-                    throw new DownloadException($"No se puede leer el pack de Johto en {url}: {ex.Message.TrimEnd('.')}. {problem} Comprueba que el servicio del pack está en marcha y pulsa Reintentar.", ex);
+                    throw new DownloadException($"No se puede leer el pack de Ashenor en {url}: {ex.Message.TrimEnd('.')}. {problem} Comprueba que el servicio del pack está en marcha y pulsa Reintentar.", ex);
                 result.OfflineWarning = $"No se ha podido comprobar si hay actualizaciones ({ex.Message.TrimEnd('.')}). Se usa la versión instalada.";
                 Log("Manifiesto no disponible, se usa la versión instalada: " + ex.Message);
             }
@@ -212,9 +212,9 @@ namespace JohtoLauncher.Core
                 var missing = Sync.Missing(m);
                 if (missing.Count > 0 || Sync.Interrupted || InstalledRelease != m.Release)
                 {
-                    Report($"Descargando el pack de Johto ({missing.Count} archivos)…", 0, missing.Sum(f => f.Size));
+                    Report($"Descargando el pack de Ashenor ({missing.Count} archivos)…", 0, missing.Sum(f => f.Size));
                     result.Sync = await Sync.SyncAsync(m, Downloader,
-                        (d, t) => Report($"Descargando el pack de Johto ({missing.Count} archivos)…", d, t), ct).ConfigureAwait(false);
+                        (d, t) => Report($"Descargando el pack de Ashenor ({missing.Count} archivos)…", d, t), ct).ConfigureAwait(false);
                     Log($"Pack {m.Release}: {result.Sync.Downloaded} descargados, retirados: {string.Join(", ", result.Sync.Removed.Concat(result.Sync.Retired))}");
                 }
                 minecraft = m.Minecraft;
@@ -235,7 +235,7 @@ namespace JohtoLauncher.Core
             var packs = (result.Manifest?.ResourcePacks ?? Sync.LoadState().Files.Where(f => f.Path.StartsWith("resourcepacks/")).Select(f => f.Path.Split('/')[1]).Distinct()).ToList();
             InstanceSettings.EnsureResourcePacks(Paths.GameDir, packs, result.Plan.DataVersion);
             InstanceSettings.EnsureServerEntry(Paths.GameDir, ServerAddressText);
-            Report("Johto está listo.", 1, 1);
+            Report("Ashenor está listo.", 1, 1);
             return result;
         }
 
@@ -278,7 +278,7 @@ namespace JohtoLauncher.Core
                 Process = p,
                 Message = joinAddress != null
                     ? $"Minecraft se está abriendo como {session.Name} y entrará directamente en {joinAddress}."
-                    : $"Minecraft se está abriendo como {session.Name}. En Multijugador tienes «Johto» ({ServerAddressText}).",
+                    : $"Minecraft se está abriendo como {session.Name}. En Multijugador tienes «Ashenor» ({ServerAddressText}).",
             };
         }
 

@@ -5,11 +5,11 @@
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <AssemblyName>Johto Launcher</AssemblyName>
+    <AssemblyName>Ashenor Launcher</AssemblyName>
     <RootNamespace>JohtoLauncher</RootNamespace>
     <Version>0.3.0</Version>
-    <Product>Johto Launcher</Product>
-    <Description>Launcher autónomo de Johto: Minecraft Java + Fabric + pack del servidor</Description>
+    <Product>Ashenor Launcher</Product>
+    <Description>Launcher autónomo de Ashenor: Minecraft Java + Fabric + pack del servidor</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>

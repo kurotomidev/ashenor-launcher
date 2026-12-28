@@ -270,19 +270,19 @@ internal static partial class Program
         var game = Dir("instancia-ajustes");
         InstanceSettings.EnsureResourcePacks(game, new[] { "Cobblemon-Johto.zip" }, 3955);
         var opts = File.ReadAllText(Path.Combine(game, "options.txt"));
-        Check(opts.Contains("version:3955") && InstanceSettings.ReadResourcePacks(game).Last() == "file/Cobblemon-Johto.zip", "options.txt nuevo con el paquete de Johto activo");
+        Check(opts.Contains("version:3955") && InstanceSettings.ReadResourcePacks(game).Last() == "file/Cobblemon-Johto.zip", "options.txt nuevo con el paquete de Ashenor activo");
 
         File.WriteAllText(Path.Combine(game, "options.txt"), "version:3955\nfov:0.25\nresourcePacks:[\"vanilla\",\"fabric\",\"file/MiPack.zip\"]\nincompatibleResourcePacks:[\"file/Cobblemon-Johto.zip\"]\nkey_key.jump:key.keyboard.space\n");
         Check(InstanceSettings.EnsureResourcePacks(game, new[] { "Cobblemon-Johto.zip" }, 3955), "paquete desactivado: se activa");
         var lines = File.ReadAllLines(Path.Combine(game, "options.txt"));
         Check(lines.Contains("fov:0.25") && lines.Contains("key_key.jump:key.keyboard.space"), "resto de opciones intacto");
-        Check(InstanceSettings.ReadResourcePacks(game).SequenceEqual(new[] { "vanilla", "fabric", "file/MiPack.zip", "file/Cobblemon-Johto.zip" }), "paquetes del jugador conservados, Johto añadido arriba");
-        Check(lines.Contains("incompatibleResourcePacks:[]"), "Johto ya no figura como incompatible");
+        Check(InstanceSettings.ReadResourcePacks(game).SequenceEqual(new[] { "vanilla", "fabric", "file/MiPack.zip", "file/Cobblemon-Johto.zip" }), "paquetes del jugador conservados, Ashenor añadido arriba");
+        Check(lines.Contains("incompatibleResourcePacks:[]"), "Ashenor ya no figura como incompatible");
         Check(!InstanceSettings.EnsureResourcePacks(game, new[] { "Cobblemon-Johto.zip" }, 3955), "segunda vez: sin cambios");
 
         // servers.dat
         InstanceSettings.EnsureServerEntry(game, "127.0.0.1:25565");
-        Check(InstanceSettings.ReadServerEntry(game) == "127.0.0.1:25565", "servers.dat creado con «Johto»");
+        Check(InstanceSettings.ReadServerEntry(game) == "127.0.0.1:25565", "servers.dat creado con «Ashenor»");
         // Añadir un servidor del jugador con etiquetas variadas y comprobar que se conserva
         var root = Nbt.Read(File.ReadAllBytes(Path.Combine(game, "servers.dat")));
         var list = (NbtList)root["servers"].Value;
@@ -300,7 +300,7 @@ internal static partial class Program
         root = Nbt.Read(File.ReadAllBytes(Path.Combine(game, "servers.dat")));
         list = (NbtList)root["servers"].Value;
         var other = list.Items.Select(t => (NbtCompound)t.Value).FirstOrDefault(c => c.GetString("ip") == "mc.example.org");
-        Check(InstanceSettings.ReadServerEntry(game) == "192.168.1.20:25570" && list.Items.Count == 2, "servers.dat: dirección de Johto actualizada sin duplicar");
+        Check(InstanceSettings.ReadServerEntry(game) == "192.168.1.20:25570" && list.Items.Count == 2, "servers.dat: dirección de Ashenor actualizada sin duplicar");
         Check(other != null && other.GetString("name") == "Servidor de Ñandú ☃" && (long)other["n"].Value == 1234567890123L && (float)other["f"].Value == 1.5f
               && ((int[])other["ia"].Value).SequenceEqual(new[] { 1, -2, 3 }), "servers.dat: servidores del jugador conservados (UTF-8 modificado y tipos)");
     }
@@ -322,7 +322,7 @@ internal static partial class Program
         foreach (var a in vanilla.Obj("arguments").Arr("game")) plan.GameArgs.Add(a);
         var session = new PlayerSession { Name = "Jugador", Uuid = "0123456789abcdef0123456789abcdef", AccessToken = "TOKEN" };
 
-        var cmd = GameLauncher.Build(plan, session, @"C:\juego\Johto", "127.0.0.1:25565", 4096, "0.2.0");
+        var cmd = GameLauncher.Build(plan, session, @"C:\juego\Ashenor", "127.0.0.1:25565", 4096, "0.2.0");
         var a2 = cmd.Args;
         int I(string s) => a2.IndexOf(s);
         Check(I("--quickPlayMultiplayer") >= 0 && a2[I("--quickPlayMultiplayer") + 1] == "127.0.0.1:25565", "conexión directa: --quickPlayMultiplayer 127.0.0.1:25565");

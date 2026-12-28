@@ -1,9 +1,9 @@
-# Johto Launcher
+# Ashenor Launcher
 
 A small, non-commercial Windows launcher for **Johto**, a private Cobblemon (Fabric) server for
 Minecraft: Java Edition. Spanish documentation: [LEEME.md](LEEME.md).
 
-The player opens `Johto Launcher.exe` and presses **Jugar** (Play). The launcher:
+The player opens `Ashenor Launcher.exe` and presses **Jugar** (Play). The launcher:
 
 1. Downloads the server's client pack (mods and resource pack) from the server's own HTTPS service,
    verifying every file's size and SHA-256 before it is used.
@@ -32,6 +32,6 @@ It does not use or modify other launchers, their profiles or sessions.
 - `tests/`: automated tests
 
 Build: `build.cmd` (.NET SDK 6+, .NET Framework 4.8). The server administrator sets the manifest URL, the server
-address and the Azure application (client) ID in `Johto Launcher.exe.config`.
+address and the Azure application (client) ID in `Ashenor Launcher.exe.config`.
 
 Not affiliated with or endorsed by Mojang Studios or Microsoft.

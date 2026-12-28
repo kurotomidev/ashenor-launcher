@@ -4,7 +4,7 @@ using System.Text;
 
 namespace JohtoLauncher.Core
 {
-    /// <summary>Preferencias del jugador. Se guardan en %APPDATA%\JohtoLauncher\config.json.</summary>
+    /// <summary>Preferencias del jugador. Se guardan en %APPDATA%\AshenorLauncher\config.json.</summary>
     public sealed class LauncherConfig
     {
         /// <summary>URL del manifiesto del pack; vacío = la del administrador.</summary>

@@ -42,7 +42,7 @@ namespace JohtoLauncher.Core
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             ServicePointManager.DefaultConnectionLimit = Math.Max(ServicePointManager.DefaultConnectionLimit, 16);
             _http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = Timeout.InfiniteTimeSpan };
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("JohtoLauncher/1.0");
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("AshenorLauncher/1.0");
         }
 
         /// <summary>Peticiones HTTP hechas (para las pruebas de «segunda apertura sin descargas»).</summary>

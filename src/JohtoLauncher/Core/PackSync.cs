@@ -33,7 +33,7 @@ namespace JohtoLauncher.Core
     }
 
     /// <summary>
-    /// Mantiene los mods y recursos de la instancia de Johto iguales al manifiesto.
+    /// Mantiene los mods y recursos de la instancia de Ashenor iguales al manifiesto.
     /// Orden: descargar y verificar todo aparte → anotar «aplicando» → colocar → retirar obsoletos → guardar estado.
     /// Si algo falla antes de colocar, la instancia sigue entera en la versión anterior; si se corta mientras se
     /// coloca, la anotación impide jugar hasta completar la actualización.
@@ -71,7 +71,7 @@ namespace JohtoLauncher.Core
             problem = null;
             if (Interrupted) { problem = "La última actualización del pack no terminó."; return false; }
             var st = LoadState();
-            if (st == null) { problem = "El pack de Johto aún no está instalado."; return false; }
+            if (st == null) { problem = "El pack de Ashenor aún no está instalado."; return false; }
             foreach (var f in st.Files)
             {
                 if (!IsInstalled(f.Path, f.Sha256, f.Size, st)) { problem = $"Falta o ha cambiado {f.Path}."; return false; }
@@ -136,7 +136,7 @@ namespace JohtoLauncher.Core
                     RemoveEmptyParents(p);
                 }
             }
-            // La carpeta mods pertenece a Johto: un .jar ajeno al pack se aparta (no se borra) para no mezclar versiones.
+            // La carpeta mods pertenece a Ashenor: un .jar ajeno al pack se aparta (no se borra) para no mezclar versiones.
             var modsDir = Path.Combine(_gameDir, "mods");
             if (Directory.Exists(modsDir))
             {

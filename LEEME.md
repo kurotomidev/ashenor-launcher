@@ -1,7 +1,7 @@
-# Johto Launcher
+# Ashenor Launcher
 
 Launcher autónomo para Windows de los jugadores del servidor Cobblemon de Johto. El jugador abre
-**`Johto Launcher.exe`** y pulsa **Jugar**: el launcher descarga Minecraft Java 1.21.1, Fabric, Java 21 y el
+**`Ashenor Launcher.exe`** y pulsa **Jugar**: el launcher descarga Minecraft Java 1.21.1, Fabric, Java 21 y el
 pack del servidor, inicia sesión con Microsoft y entra directamente en Johto.
 No usa Modrinth App, CurseForge, Prism ni el launcher oficial, ni sus perfiles o sesiones.
 
@@ -10,8 +10,8 @@ No usa Modrinth App, CurseForge, Prism ni el launcher oficial, ni sus perfiles o
 Requisitos: Windows 10/11 de 64 bits (ya incluye .NET Framework 4.8), una cuenta de Microsoft con
 Minecraft: Java Edition y ~2 GB libres.
 
-1. Copia en una carpeta `Johto Launcher.exe` y `Johto Launcher.exe.config` (los dos juntos).
-2. Abre **`Johto Launcher.exe`** y pulsa **Jugar**.
+1. Copia en una carpeta `Ashenor Launcher.exe` y `Ashenor Launcher.exe.config` (los dos juntos).
+2. Abre **`Ashenor Launcher.exe`** y pulsa **Jugar**.
    - La primera vez descarga alrededor de 1 GB y abre el navegador para iniciar sesión con Microsoft.
    - Las siguientes veces sólo consulta el manifiesto y descarga lo que haya cambiado.
 3. Minecraft se abre con el paquete de recursos de Johto activo y entra en el servidor. En Multijugador
@@ -48,7 +48,7 @@ Para otros equipos, sirve el mismo contenido de `distribucion\pack\` por **HTTPS
 
 ### 2. Configurar el launcher antes de repartirlo
 
-Edita `Johto Launcher.exe.config`:
+Edita `Ashenor Launcher.exe.config`:
 
 ```xml
 <add key="ManifestUrl" value="https://tu-dominio/manifest.json" />

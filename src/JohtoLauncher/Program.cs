@@ -12,7 +12,7 @@ namespace JohtoLauncher
         private static void Main()
         {
             // Una sola ventana por usuario: reabrir el launcher no duplica descargas.
-            using (var mutex = new Mutex(true, @"Local\JohtoLauncher-" + Environment.UserName.GetHashCode().ToString("x"), out var first))
+            using (var mutex = new Mutex(true, @"Local\AshenorLauncher-" + Environment.UserName.GetHashCode().ToString("x"), out var first))
             {
                 if (!first && Environment.GetEnvironmentVariable("JOHTO_LAUNCHER_DATA") == null)
                 {

@@ -203,7 +203,7 @@ namespace JohtoLauncher.Ui
                 Art.Text(g, text, Theme.Semi(13), c, 750, 511);
             };
             _log.DrawRow = DrawLogRow;
-            _log.RowText = i => LogTime(i) + Brand(_logShown[i][1]);
+            _log.RowText = i => LogTime(i) + _logShown[i][1];
             _log.CharsShown = i => LogTime(i).Length + LogShownText(i).TrimEnd('…').Length;
             _log.CharX = LogCharX;
             _playerList.DrawRow = DrawPlayerRow;
@@ -294,7 +294,7 @@ namespace JohtoLauncher.Ui
             _message.MaxLines = signIn ? 2 : 3;
             _message.LineStep = signIn ? 17 : 20;
             _message.Px = signIn ? 11.5f : 13;
-            _message.Shown = busy ? "" : said ? Brand(_message.Text) : null;
+            _message.Shown = busy ? "" : said ? _message.Text : null;
             _message.Refit();
 
             _progress.Visible = busy;
@@ -662,8 +662,6 @@ namespace JohtoLauncher.Ui
             _title.Shown = shown;
         }
 
-        /// <summary>Los textos que llegan de la lógica hablan de «Johto»; en pantalla, el servidor se llama Ashenor.</summary>
-        private static string Brand(string s) => s?.Replace("de Johto", "de Ashenor").Replace("Johto está", "Ashenor está").Replace("«Johto»", "«Ashenor»");
 
         private void ShowLocalState()
         {
@@ -672,13 +670,13 @@ namespace JohtoLauncher.Ui
             var complete = _service.Sync.VerifyInstalled(out var problem);
             if (complete)
             {
-                Title("Johto está instalado", _acc != null ? $"Bienvenido, {_acc.Name}" : "Bienvenido a Ashenor");
+                Title("Ashenor está instalado", _acc != null ? $"Bienvenido, {_acc.Name}" : "Bienvenido a Ashenor");
                 _detail.Text = "Ashenor está listo para jugar.";
             }
             else if (release != null || _service.Sync.Interrupted)
             {
                 Title("Falta completar la instalación", "Casi listo");
-                _detail.Text = Brand(problem) + " Pulsa «Jugar» para terminarla.";
+                _detail.Text = problem + " Pulsa «Jugar» para terminarla.";
             }
             else
             {
@@ -706,7 +704,7 @@ namespace JohtoLauncher.Ui
             _account.Text = configured
                 ? (_acc != null ? $"Jugador: {_acc.Name} (sesión guardada de forma protegida en este equipo)" : "Sin iniciar sesión.")
                 : "Inicio de sesión bloqueado: falta el identificador de aplicación de Azure registrado para Ashenor "
-                + "(MicrosoftClientId en «Johto Launcher.exe.config»). Pídeselo al administrador.";
+                + "(MicrosoftClientId en «Ashenor Launcher.exe.config»). Pídeselo al administrador.";
             _switchAccount.Visible = configured && _acc != null;
             _switchAccount.PlaceIn(this);
             _logout.Visible = _acc != null;
@@ -727,7 +725,7 @@ namespace JohtoLauncher.Ui
         private void OnProgress(LauncherProgress p)
         {
             if (!Busy) return;
-            var stage = Brand(p.Stage ?? "");
+            var stage = p.Stage ?? "";
             int paren = stage.IndexOf(" (", StringComparison.Ordinal);
             if (paren > 0 && stage.Contains("archivos")) stage = stage.Substring(0, paren);
             stage = stage.TrimEnd('…', '.');
@@ -778,7 +776,7 @@ namespace JohtoLauncher.Ui
                     var prep = await Task.Run(() => _service.PrepareAsync(progress, _work.Token));
                     after = () =>
                     {
-                        Title("Johto está preparado", "Todo preparado");
+                        Title("Ashenor está preparado", "Todo preparado");
                         Info(Summary(prep) + (prep.OfflineWarning != null ? "\n" + prep.OfflineWarning : ""));
                     };
                     return;
@@ -1086,7 +1084,7 @@ namespace JohtoLauncher.Ui
 
         private string LogTime(int i) => _logShown[i][0] + "  ";
 
-        private string LogShownText(int i) => Art.Fit(Brand(_logShown[i][1]), Theme.Mono(11.5f), _log.W0 - 76);
+        private string LogShownText(int i) => Art.Fit(_logShown[i][1], Theme.Mono(11.5f), _log.W0 - 76);
 
         private float LogCharX(int i, int n)
         {
@@ -1101,7 +1099,7 @@ namespace JohtoLauncher.Ui
         /// <summary>Lo que se lleva «Copiar»: el registro entero, con el detalle de los errores; en «Errores», sólo ésos.</summary>
         private string LogToCopy()
         {
-            if (_logOnlyErrors) return string.Join("\r\n", _logShown.Select(l => l[0] + "  " + Brand(l[1])));
+            if (_logOnlyErrors) return string.Join("\r\n", _logShown.Select(l => l[0] + "  " + l[1]));
             if (!File.Exists(_service.LogFile)) return "";
             using (var fs = new FileStream(_service.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {

@@ -5,9 +5,9 @@ using System.IO;
 namespace JohtoLauncher.Core
 {
     /// <summary>
-    /// Rutas del launcher. Todo lo de Johto vive en una carpeta propia (por defecto %APPDATA%\JohtoLauncher):
+    /// Rutas del launcher. Todo lo de Ashenor vive en una carpeta propia (por defecto %APPDATA%\AshenorLauncher):
     ///   minecraft\  versiones, librerías, assets y Java de Mojang (compartibles entre instancias)
-    ///   instancia\  carpeta del juego de Johto: mods, resourcepacks, opciones, capturas y mundos del jugador
+    ///   instancia\  carpeta del juego de Ashenor: mods, resourcepacks, opciones, capturas y mundos del jugador
     /// Las variables JOHTO_LAUNCHER_DATA y JOHTO_MINECRAFT_DIR permiten pruebas con datos temporales.
     /// </summary>
     public sealed class AppPaths
@@ -29,7 +29,7 @@ namespace JohtoLauncher.Core
         {
             var launcherDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var dataDir = Env("JOHTO_LAUNCHER_DATA") ?? Path.Combine(appData, "JohtoLauncher");
+            var dataDir = Env("JOHTO_LAUNCHER_DATA") ?? Path.Combine(appData, "AshenorLauncher");
             return new AppPaths(launcherDir, dataDir, Env("JOHTO_MINECRAFT_DIR"));
         }
 
@@ -41,7 +41,7 @@ namespace JohtoLauncher.Core
     }
 
     /// <summary>
-    /// Valores que fija el administrador al distribuir el launcher, en «Johto Launcher.exe.config» (appSettings).
+    /// Valores que fija el administrador al distribuir el launcher, en «Ashenor Launcher.exe.config» (appSettings).
     /// El jugador puede cambiar la URL del manifiesto y la dirección del servidor; se guardan en config.json.
     /// </summary>
     public sealed class AppDefaults

@@ -15,7 +15,7 @@ namespace JohtoLauncher.Core
         public Uri Url { get; set; }
     }
 
-    /// <summary>Manifiesto que publica el servidor de Johto (schema 1).</summary>
+    /// <summary>Manifiesto que publica el servidor de Ashenor (schema 1).</summary>
     public sealed class PackManifest
     {
         public string Minecraft { get; set; }
