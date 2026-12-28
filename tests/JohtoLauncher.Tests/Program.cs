@@ -30,7 +30,8 @@ internal static partial class Program
             Section("Ajustes de la instancia", InstanceSettingsTests);
             Section("Argumentos de arranque", LaunchArgsTests);
             Section("Cuenta Microsoft (simulada)", () => AuthTests().GetAwaiter().GetResult());
-            Section("Dirección del servidor", AddressTests);
+            Section("Servidor y ajustes del juego", AddressTests);
+            Section("Actualización del launcher (simulada)", () => UpdateTests().GetAwaiter().GetResult());
             var i = Array.IndexOf(args, "--integracion");
             if (i >= 0)
             {
@@ -347,12 +348,22 @@ internal static partial class Program
         Check(ServerAddress.Normalize("johto.example.net:25570") == "johto.example.net:25570", "nombre con puerto");
         Check(ServerAddress.Normalize("host:99999") == null && ServerAddress.Normalize("a b") == null, "direcciones no válidas");
         var data = Dir("datos-direccion");
-        var svc = new LauncherService(new AppPaths(_tmp, data), new AppDefaults { ServerAddress = "johto.example.net:25565", ManifestUrl = "https://johto.example.net/manifest.json" });
-        Check(svc.ServerAddressText == "johto.example.net:25565" && svc.ManifestUrlText == "https://johto.example.net/manifest.json", "valores del administrador como iniciales");
-        Check(svc.TrySetServerAddress("192.168.1.20:25570", out _) && svc.TrySetManifestUrl("http://127.0.0.1:8088/manifest.json", out _), "guardar dirección y URL");
-        Check(!svc.TrySetManifestUrl("http://192.168.1.20:8088/manifest.json", out var err) && err.Contains("HTTPS"), "URL HTTP remota rechazada");
-        var again = new LauncherService(new AppPaths(_tmp, data), new AppDefaults { ServerAddress = "johto.example.net:25565", ManifestUrl = "https://johto.example.net/manifest.json" });
-        Check(again.ServerAddressText == "192.168.1.20:25570" && again.ManifestUrlText == "http://127.0.0.1:8088/manifest.json", "se conservan al reabrir (por separado)");
-        Check(LauncherService.AddressLabel("127.0.0.1:25565") == "Este equipo" && LauncherService.AddressLabel("192.168.1.20:25565") == "Otro equipo", "etiqueta de la dirección");
+        File.WriteAllText(Path.Combine(data, "config.json"), "{\"ServerAddress\":\"192.168.1.20:25570\",\"ManifestUrl\":\"https://otro.example.net/manifest.json\",\"MemoryMb\":5120}");
+        var defaults = new AppDefaults { ServerAddress = "johto.example.net:25565", ManifestUrl = "https://johto.example.net/manifest.json" };
+        var svc = new LauncherService(new AppPaths(_tmp, data), defaults);
+        Check(svc.ServerAddressText == "johto.example.net:25565" && svc.ManifestUrlText == "https://johto.example.net/manifest.json", "lo guardado por versiones anteriores no cambia servidor ni pack");
+        Check(svc.MemorySetting == 5120 || svc.MemorySetting == GameLauncher.MaxMemoryMb(), "la memoria elegida se conserva");
+        var json = "{\"schema\":1,\"minecraft\":\"1.21.1\",\"fabricLoader\":\"0.20.1\",\"release\":\"r\",\"server\":\"nuevo.example.net:25570\",\"files\":[{\"path\":\"mods/a.jar\",\"sha256\":\"" + new string('a', 64) + "\",\"size\":1,\"url\":\"objects/a\"}]}";
+        Check(PackManifest.Parse(json, new Uri("https://x.example.net/manifest.json")).Server == "nuevo.example.net:25570", "el manifiesto indica el servidor");
+
+        var game = svc.Paths.GameDir;
+        Directory.CreateDirectory(game);
+        File.WriteAllText(Path.Combine(game, "options.txt"), "version:3955\nguiScale:2\nfov:0.5\n");
+        Check(svc.GameOptionValue(GameOptions.GuiScale) == "2" && svc.GameOptionValue(GameOptions.Language) == "es_es", "lee options.txt y usa el valor inicial si falta");
+        svc.SetGameOption(GameOptions.GuiScale, GameOptions.GuiScale.Step("2", 1));
+        Check(svc.GameOptionValue(GameOptions.GuiScale) == "3" && GameOptions.Read(game, "guiScale") == "2", "lo elegido queda pendiente hasta preparar");
+        GameOptions.Apply(game, new Dictionary<string, string> { { "guiScale", "3" }, { "lang", "en_us" }, { "fov", "9" } });
+        Check(File.ReadAllText(Path.Combine(game, "options.txt")) == "version:3955\nguiScale:3\nfov:0.5\nlang:en_us\n", "solo cambia sus claves");
+        Check(GameOptions.RenderDistance.Step("14", 1) == "16" && GameOptions.RenderDistance.Step("14", -1) == "12" && GameOptions.GuiScale.Step("4", 1) == "4", "pasos entre valores");
     }
 }

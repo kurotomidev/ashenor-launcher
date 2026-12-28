@@ -17,14 +17,20 @@ Minecraft: Java Edition y ~2 GB libres.
 3. Minecraft se abre con el paquete de recursos de Ashenor activo y entra en el servidor. En Multijugador
    queda además la entrada «Ashenor» con la misma dirección.
 
-Otros botones: **Solo preparar** (descarga todo sin abrir el juego), **Cancelar**, **Abrir carpeta del juego**,
-**Cambiar de cuenta / Cerrar sesión**, y la dirección del servidor (**Guardar**, **Restablecer**, **Comprobar**).
+Otros botones: **Solo preparar** (descarga todo sin abrir el juego), **Cancelar**, **Abrir carpeta del juego** y
+**Cambiar de cuenta / Cerrar sesión**.
+
+En **Ajustes** se eligen antes de jugar la memoria, el tamaño de la interfaz, el idioma, pantalla completa o
+ventana y la distancia de visión. Se escriben en `options.txt` una sola vez, al pulsar Jugar: lo que se cambie
+después dentro de Minecraft se respeta. La dirección del servidor no se puede editar: la indica el pack.
+
+Al abrirse, el launcher comprueba si hay una versión nueva de sí mismo, la instala y vuelve a abrirse.
 
 ### Dónde guarda cada cosa
 
 ```
 %APPDATA%\AshenorLauncher\
-  config.json        dirección del servidor y URL del pack elegidas por el jugador
+  config.json        preferencias del jugador (memoria, entrada directa…) y última dirección del servidor
   sesion.dat         sesión de Microsoft/Minecraft cifrada con DPAPI (sólo este usuario de Windows)
   launcher.log       registro del launcher (sin tokens)
   minecraft\         versions, libraries, assets y runtime\java-runtime-delta (Java 21 de Mojang)
@@ -109,3 +115,18 @@ src/JohtoLauncher/Ui/MainForm.cs  ventana
 tests/                            pruebas
 version-anterior-modrinth.zip     beta anterior basada en Modrinth App
 ```
+
+## Publicar una versión nueva del launcher
+
+1. Sube `<Version>` en `src/JohtoLauncher/JohtoLauncher.csproj` y ejecuta `build.cmd`.
+2. En `..\BetaMundos`: `.\Publicar-Web.ps1 subir-launcher`. Sube el ejecutable firmado y después `launcher.json`,
+   junto al manifiesto del pack. Cada launcher lo instala al abrirse.
+
+La clave privada de firma está en `%APPDATA%\BetaMundosHosting\launcher-firma.xml` (cifrada para tu usuario de
+Windows) y la pública en `src/JohtoLauncher/clave-publica.xml`. Si se pierde la privada, habrá que repartir a mano
+un launcher con una clave nueva. El `.exe.config` del jugador no se actualiza.
+
+## Cambiar la dirección del servidor
+
+Cambia `servidorJuego` en `..\BetaMundos\pack.json` y publica el pack (`Publicar-Pack.ps1` y
+`Publicar-Web.ps1 subir`). Los launchers la toman del manifiesto al abrirse; no hace falta un launcher nuevo.

@@ -50,6 +50,7 @@ function WaitFor([scriptblock]$cond, [int]$seconds = 20) {
 function Stop-Launcher($app) { if (-not $app.Process.HasExited) { $app.Process.Kill(); $app.Process.WaitForExit() } }
 function Config($dir) { $f = Join-Path $dir 'config.json'; if (Test-Path $f) { Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null } }
 
+$env:JOHTO_LAUNCHER_ACTUALIZADO = '1'   # las pruebas no se autoactualizan
 try {
     Write-Host "1. Primera apertura en un equipo limpio (sin ID de aplicación configurado)"
     $dataA = Join-Path $work 'A'
@@ -58,7 +59,7 @@ try {
     Check ((Text $app 'botonPrincipal') -eq 'Jugar') "botón principal «Jugar»"
     Check ((Text $app 'cuenta') -like '*Inicio de sesión bloqueado*MicrosoftClientId*') "la cuenta indica el bloqueo y dónde configurarlo"
     Check ($null -eq (El $app 'iniciarSesion')) "sin botón de iniciar sesión mientras falte el ID"
-    Check ((Text $app 'direccion') -eq '127.0.0.1:25566' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8089/manifest.json') "dirección y URL iniciales del administrador"
+    Check ($null -eq (El $app 'urlManifiesto') -and $null -eq (El $app 'guardarDireccion')) "ni el servidor ni el pack se pueden editar"
 
     Write-Host "2. «Solo preparar»: descarga el pack real y comprueba Minecraft"
     $pack = (Invoke-RestMethod -TimeoutSec 10 'http://127.0.0.1:8089/manifest.json').files
@@ -81,31 +82,20 @@ try {
     Check ($before -eq $after) "segunda apertura sin descargas ($before → $after líneas de descarga en el registro)"
     Check ((Get-Process javaw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$MinecraftDir*" }).Count -eq 0) "sin sesión no se abre Minecraft"
 
-    Write-Host "4. Dirección del servidor y URL del pack, por separado"
-    SetValue $app 'direccion' '192.168.1.20:25570'
-    Check (WaitFor { (Text $app 'tipoDireccion') -eq 'sin guardar' } 5) "cambio sin guardar señalado"
-    Click $app 'guardarDireccion'
-    Check (WaitFor { (Config $dataA).ServerAddress -eq '192.168.1.20:25570' } 5) "dirección guardada en config.json"
-    Check ((Text $app 'tipoDireccion') -eq '(Otro equipo)') "etiqueta «Otro equipo»"
-    SetValue $app 'urlManifiesto' 'http://192.168.1.20:8088/manifest.json'
-    Click $app 'guardarUrl'
-    Check (WaitFor { (Text $app 'estadoUrl') -like '*HTTPS*' } 5) "HTTP fuera del equipo rechazado: $(Text $app 'estadoUrl')"
-    SetValue $app 'urlManifiesto' 'https://johto.example.net/manifest.json'
-    Click $app 'guardarUrl'
-    Check (WaitFor { (Config $dataA).ManifestUrl -eq 'https://johto.example.net/manifest.json' } 5) "URL HTTPS guardada"
-    Check ((Config $dataA).ServerAddress -eq '192.168.1.20:25570') "la URL no cambia la dirección del servidor"
-    Stop-Launcher $app
-    $app = Start-Launcher $dataA
-    Check ((Text $app 'direccion') -eq '192.168.1.20:25570' -and (Text $app 'urlManifiesto') -eq 'https://johto.example.net/manifest.json') "ambas se conservan al reabrir"
-    Click $app 'restablecerUrl'; Click $app 'usarEsteEquipo'
-    Check (WaitFor { (Text $app 'direccion') -eq '127.0.0.1:25566' -and (Text $app 'urlManifiesto') -eq 'http://127.0.0.1:8089/manifest.json' } 5) "restablecer vuelve a los valores del administrador"
+    Write-Host "4. Ajustes del juego"
+    Click $app 'interfazMas'
+    Check (WaitFor { (Text $app 'interfazValor') -eq 'Pequeño (1)' } 5) "tamaño de interfaz: $(Text $app 'interfazValor')"
+    Check ((Config $dataA).GameOptions.guiScale -eq '1') "queda pendiente en config.json"
+    Click $app 'preparar'
+    Check (WaitFor { (Get-Content (Join-Path $dataA 'instancia\options.txt') -Encoding UTF8) -contains 'guiScale:1' } 120) "se escribe en options.txt al preparar"
     Stop-Launcher $app
 
     Write-Host "5. Equipo limpio con el servicio del pack inaccesible"
     $dataB = Join-Path $work 'B'
     New-Item -ItemType Directory $dataB | Out-Null
-    '{"ManifestUrl":"http://127.0.0.1:1/manifest.json","JoinDirectly":true}' | Set-Content (Join-Path $dataB 'config.json') -Encoding ASCII
+    $env:JOHTO_MANIFEST_URL = 'http://127.0.0.1:1/manifest.json'
     $app = Start-Launcher $dataB
+    Remove-Item Env:JOHTO_MANIFEST_URL
     Click $app 'botonPrincipal'
     Check (WaitFor { (Text $app 'estadoTitulo') -eq 'No se ha podido completar' } 60) "título: $(Text $app 'estadoTitulo')"
     Check ((Text $app 'mensaje') -like '*No se puede leer el pack de Ashenor*Reintentar*') "mensaje: $(Text $app 'mensaje')"

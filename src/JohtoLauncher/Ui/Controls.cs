@@ -302,6 +302,22 @@ namespace JohtoLauncher.Ui
         }
     }
 
+    /// <summary>Flecha para pasar de un valor a otro. X0, Y0: esquina en coordenadas de diseño.</summary>
+    internal sealed class ArrowButton : InkButton
+    {
+        public float X0 { get; set; }
+        public float Y0 { get; set; }
+        public int Direction { get; set; }
+
+        protected override void Draw(Graphics g, bool focus)
+        {
+            var c = !Enabled ? Color.FromArgb(70, Theme.Tinta3) : Mix(Theme.Tinta2, Theme.Rojo, Lit);
+            float cx = X0 + 10, cy = Y0 + 10 + .6f * Press, d = 3.2f * Direction;
+            using (var pen = new Pen(c, focus ? 2.6f : 1.8f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
+                g.DrawLines(pen, new[] { new PointF(cx - d, cy - 5), new PointF(cx + d, cy), new PointF(cx - d, cy + 5) });
+        }
+    }
+
     /// <summary>Entrada del menú: la activa va sobre una pincelada de tinta.</summary>
     internal sealed class NavButton : InkButton
     {

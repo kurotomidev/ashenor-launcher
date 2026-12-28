@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -170,6 +170,7 @@ internal static partial class Program
         });
 
         // 1. Instalación limpia de la instancia (y de Minecraft si la caché estaba vacía)
+        svc.SetGameOption(GameOptions.GuiScale, "2");
         var sw = Stopwatch.StartNew();
         var prep = await svc.PrepareAsync(progress, CancellationToken.None);
         Console.WriteLine($"    ({sw.Elapsed.TotalSeconds:0} s, {prep.Sync?.Downloaded} archivos del pack, {prep.Plan.DownloadedFiles} de Minecraft/Fabric/Java)");
@@ -180,7 +181,9 @@ internal static partial class Program
         Check(javaVersion.Contains("\"21."), "Java 21: " + javaVersion.Split('\n')[0].Trim());
         Check(prep.Plan.DataVersion == 3955, "versión de datos de 1.21.1 leída del cliente: " + prep.Plan.DataVersion);
         Check(prep.Manifest.ResourcePacks.All(p => InstanceSettings.ReadResourcePacks(svc.Paths.GameDir).Contains("file/" + p)), "paquetes de recursos del pack activados en options.txt");
-        Check(InstanceSettings.ReadServerEntry(svc.Paths.GameDir) == serverAddress, "servidor «Johto» en la lista de Multijugador");
+        Check(InstanceSettings.ReadServerEntry(svc.Paths.GameDir) == (prep.Manifest.Server ?? serverAddress), "servidor «Johto» en la lista de Multijugador");
+
+        Check(GameOptions.Read(svc.Paths.GameDir, "guiScale") == "2" && GameOptions.Read(svc.Paths.GameDir, "lang") == "es_es" && GameOptions.Read(svc.Paths.GameDir, "version") == "3955", "ajustes elegidos e idioma escritos en options.txt");
 
         // 2. Segunda apertura
         var before = svc.Downloader.RequestCount;
@@ -219,6 +222,7 @@ internal static partial class Program
             await Task.Delay(1000);
         }
         var exited = r.Process.HasExited;
+        Check(GameOptions.Read(svc.Paths.GameDir, "guiScale") == "2" && GameOptions.Read(svc.Paths.GameDir, "lang") == "es_es", "Minecraft conserva los ajustes tras arrancar");
         try { if (!exited) { r.Process.Kill(); r.Process.WaitForExit(10000); } } catch (Exception) { }
         var copy = Path.Combine(Path.GetTempPath(), "johto-launcher-pruebas", "latest-arranque.log");
         Directory.CreateDirectory(Path.GetDirectoryName(copy));

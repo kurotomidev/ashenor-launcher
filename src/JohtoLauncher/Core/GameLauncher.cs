@@ -164,12 +164,20 @@ namespace JohtoLauncher.Core
         /// <summary>Memoria para el juego según la del equipo: Cobblemon con el paquete de Ashenor necesita al menos 3 GB.</summary>
         public static int RecommendedMemoryMb()
         {
-            var st = new MemoryStatusEx { Length = (uint)Marshal.SizeOf(typeof(MemoryStatusEx)) };
-            var totalMb = GlobalMemoryStatusEx(ref st) ? (long)(st.TotalPhys / (1024 * 1024)) : 8192;
+            var totalMb = TotalMemoryMb();
             if (totalMb >= 15000) return 6144;
             if (totalMb >= 7500) return 4096;
             return 3072;
         }
+
+        private static long TotalMemoryMb()
+        {
+            var st = new MemoryStatusEx { Length = (uint)Marshal.SizeOf(typeof(MemoryStatusEx)) };
+            return GlobalMemoryStatusEx(ref st) ? (long)(st.TotalPhys / (1024 * 1024)) : 8192;
+        }
+
+        /// <summary>Tope que se puede asignar: deja unos 2 GB a Windows.</summary>
+        public static int MaxMemoryMb() => (int)Math.Max(3072, Math.Min(16384, (TotalMemoryMb() + 512) / 1024 * 1024 - 2048));
     }
 
     /// <summary>Ajustes de la instancia que el launcher mantiene: paquete de recursos activo y servidor en la lista.</summary>

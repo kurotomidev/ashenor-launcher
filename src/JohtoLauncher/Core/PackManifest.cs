@@ -21,6 +21,8 @@ namespace JohtoLauncher.Core
         public string Minecraft { get; set; }
         public string FabricLoader { get; set; }
         public string Release { get; set; }
+        /// <summary>Dirección del servidor de Minecraft (host:puerto); null si el manifiesto no la indica.</summary>
+        public string Server { get; set; }
         public List<PackFile> Files { get; set; } = new List<PackFile>();
 
         public long TotalSize => Files.Sum(f => f.Size);
@@ -79,6 +81,7 @@ namespace JohtoLauncher.Core
                 Minecraft = root.Str("minecraft"),
                 FabricLoader = root.Str("fabricLoader"),
                 Release = root.Str("release"),
+                Server = ServerAddress.Normalize(root.Str("server") ?? ""),
             };
             if (m.Minecraft == null || !Version.IsMatch(m.Minecraft)) throw new InvalidDataException("El manifiesto no indica una versión de Minecraft válida.");
             if (m.FabricLoader == null || !Version.IsMatch(m.FabricLoader)) throw new InvalidDataException("El manifiesto no indica una versión de Fabric válida.");

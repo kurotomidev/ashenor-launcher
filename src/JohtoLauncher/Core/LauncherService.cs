@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -72,43 +72,38 @@ namespace JohtoLauncher.Core
 
         // ---------------- Ajustes ----------------
 
-        public string ManifestUrlText { get { lock (_gate) return string.IsNullOrWhiteSpace(_config.ManifestUrl) ? Defaults.ManifestUrl : _config.ManifestUrl; } }
-
-        public bool TrySetManifestUrl(string text, out string error)
-        {
-            text = (text ?? "").Trim();
-            if (!Uri.TryCreate(text, UriKind.Absolute, out var u)) { error = "Escribe la URL completa del manifiesto, por ejemplo https://johto.example.net/manifest.json."; return false; }
-            if (!PackManifest.IsAllowedUrl(u, out error)) return false;
-            lock (_gate)
-            {
-                _config.ManifestUrl = text == Defaults.ManifestUrl ? null : text;
-                _store.Save(_config);
-            }
-            return true;
-        }
-
-        public void ResetManifestUrl() { lock (_gate) { _config.ManifestUrl = null; _store.Save(_config); } }
+        /// <summary>La del launcher; JOHTO_MANIFEST_URL la cambia para pruebas. El jugador no la elige.</summary>
+        public string ManifestUrlText => Environment.GetEnvironmentVariable("JOHTO_MANIFEST_URL") is string v && v.Trim().Length > 0 ? v.Trim() : Defaults.ManifestUrl;
 
         public string DefaultServerAddress => ServerAddress.Normalize(Defaults.ServerAddress) ?? ServerAddress.Default;
 
-        public string ServerAddressText { get { lock (_gate) return string.IsNullOrWhiteSpace(_config.ServerAddress) ? DefaultServerAddress : _config.ServerAddress; } }
+        /// <summary>La que publica el pack; hasta haberlo leído una vez, la del launcher.</summary>
+        public string ServerAddressText { get { lock (_gate) return ServerAddress.Normalize(_config.LastServer ?? "") ?? DefaultServerAddress; } }
 
-        public static string AddressLabel(string address) =>
-            ServerAddress.TryParse(address, out var a, out _) && PackManifest.IsLoopback(a.Host) ? "Este equipo" : "Otro equipo";
-
-        public bool TrySetServerAddress(string text, out string error)
+        private void RememberServer(PackManifest m)
         {
-            if (!ServerAddress.TryParse(text, out var addr, out error)) return false;
             lock (_gate)
             {
-                var s = addr.ToString();
-                _config.ServerAddress = s == DefaultServerAddress ? null : s;
+                if (m.Server == null || m.Server == _config.LastServer) return;
+                _config.LastServer = m.Server;
                 _store.Save(_config);
             }
-            return true;
         }
 
-        public void ResetServerAddress() { lock (_gate) { _config.ServerAddress = null; _store.Save(_config); } }
+        /// <summary>Lee el manifiesto solo para saber la dirección del servidor. Sin conexión se conserva la última.</summary>
+        public async Task RefreshServerAsync(CancellationToken ct)
+        {
+            try
+            {
+                var url = new Uri(ManifestUrlText);
+                if (!PackManifest.IsAllowedUrl(url, out _)) return;
+                RememberServer(PackManifest.Parse(await Downloader.GetStringAsync(url, ct).ConfigureAwait(false), url));
+            }
+            catch (Exception ex) when (ex is DownloadException || ex is InvalidDataException || ex is UriFormatException)
+            {
+                Log("No se ha podido consultar la dirección del servidor: " + ex.Message);
+            }
+        }
 
         public bool Particles
         {
@@ -122,7 +117,49 @@ namespace JohtoLauncher.Core
             set { lock (_gate) { _config.JoinDirectly = value; _store.Save(_config); } }
         }
 
-        public int MemoryMb { get { lock (_gate) return _config.MemoryMb > 0 ? _config.MemoryMb : GameLauncher.RecommendedMemoryMb(); } }
+        public int MemoryMb { get { var chosen = MemorySetting; return chosen > 0 ? chosen : GameLauncher.RecommendedMemoryMb(); } }
+
+        /// <summary>Lo elegido por el jugador; 0 = automática.</summary>
+        public int MemorySetting
+        {
+            get { lock (_gate) return _config.MemoryMb > 0 ? Math.Min(_config.MemoryMb, GameLauncher.MaxMemoryMb()) : 0; }
+            set { lock (_gate) { _config.MemoryMb = value; _store.Save(_config); } }
+        }
+
+        // ---------------- Ajustes del juego ----------------
+
+        /// <summary>Lo que se verá al abrir el juego: lo pendiente, lo de options.txt o el valor inicial.</summary>
+        public string GameOptionValue(GameOption option)
+        {
+            lock (_gate)
+                if (_config.GameOptions != null && _config.GameOptions.TryGetValue(option.Key, out var v)) return v;
+            return GameOptions.Read(Paths.GameDir, option.Key) ?? option.Default;
+        }
+
+        public void SetGameOption(GameOption option, string value)
+        {
+            lock (_gate)
+            {
+                _config.GameOptions = _config.GameOptions ?? new System.Collections.Generic.Dictionary<string, string>();
+                _config.GameOptions[option.Key] = value;
+                _store.Save(_config);
+            }
+        }
+
+        private void ApplyGameOptions(bool newInstance)
+        {
+            lock (_gate)
+            {
+                var values = new System.Collections.Generic.Dictionary<string, string>(_config.GameOptions ?? new System.Collections.Generic.Dictionary<string, string>());
+                if (newInstance && !values.ContainsKey(GameOptions.Language.Key)) values[GameOptions.Language.Key] = GameOptions.Language.Default;
+                if (values.Count == 0) return;
+                GameOptions.Apply(Paths.GameDir, values);
+                // Instalación nueva: sin la pantalla de accesibilidad de Minecraft, que frena la entrada directa al servidor.
+                if (newInstance) File.AppendAllText(GameOptions.File_(Paths.GameDir), "onboardAccessibility:false\nskipMultiplayerWarning:true\n", new UTF8Encoding(false));
+                _config.GameOptions = null;
+                _store.Save(_config);
+            }
+        }
 
         // ---------------- Cuenta ----------------
 
@@ -196,6 +233,7 @@ namespace JohtoLauncher.Core
             {
                 var text = await Downloader.GetStringAsync(url, ct).ConfigureAwait(false);
                 result.Manifest = PackManifest.Parse(text, url);
+                RememberServer(result.Manifest);
             }
             catch (DownloadException ex)
             {
@@ -233,7 +271,15 @@ namespace JohtoLauncher.Core
             if (result.Plan.DownloadedFiles > 0) Log($"Minecraft {minecraft} + Fabric {loader}: {result.Plan.DownloadedFiles} archivos descargados");
 
             var packs = (result.Manifest?.ResourcePacks ?? Sync.LoadState().Files.Where(f => f.Path.StartsWith("resourcepacks/")).Select(f => f.Path.Split('/')[1]).Distinct()).ToList();
+            var newInstance = !File.Exists(GameOptions.File_(Paths.GameDir));
             InstanceSettings.EnsureResourcePacks(Paths.GameDir, packs, result.Plan.DataVersion);
+            if (newInstance && !File.Exists(GameOptions.File_(Paths.GameDir)) && result.Plan.DataVersion > 0)
+            {
+                // Sin «version», Minecraft convertiría options.txt como si fuera de una versión antiquísima.
+                Directory.CreateDirectory(Paths.GameDir);
+                Json.WriteFileAtomic(GameOptions.File_(Paths.GameDir), "version:" + result.Plan.DataVersion + "\n");
+            }
+            ApplyGameOptions(newInstance);
             InstanceSettings.EnsureServerEntry(Paths.GameDir, ServerAddressText);
             Report("Ashenor está listo.", 1, 1);
             return result;

@@ -7,11 +7,11 @@ namespace JohtoLauncher.Core
     /// <summary>Preferencias del jugador. Se guardan en %APPDATA%\AshenorLauncher\config.json.</summary>
     public sealed class LauncherConfig
     {
-        /// <summary>URL del manifiesto del pack; vacío = la del administrador.</summary>
-        public string ManifestUrl { get; set; }
+        /// <summary>Última dirección del servidor recibida del pack (la decide el administrador).</summary>
+        public string LastServer { get; set; }
 
-        /// <summary>Dirección del servidor de Minecraft; vacío = la del administrador.</summary>
-        public string ServerAddress { get; set; }
+        /// <summary>Ajustes del juego elegidos aquí que aún no se han escrito en options.txt.</summary>
+        public System.Collections.Generic.Dictionary<string, string> GameOptions { get; set; }
 
         /// <summary>Al pulsar Jugar, entrar directamente al servidor.</summary>
         public bool JoinDirectly { get; set; } = true;

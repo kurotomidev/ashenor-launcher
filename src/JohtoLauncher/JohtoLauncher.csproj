@@ -7,7 +7,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>Ashenor Launcher</AssemblyName>
     <RootNamespace>JohtoLauncher</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Product>Ashenor Launcher</Product>
     <Description>Launcher autónomo de Ashenor: Minecraft Java + Fabric + pack del servidor</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Ui\Arte\*.png" LogicalName="Arte.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="clave-publica.xml" LogicalName="clave-publica.xml" Condition="Exists('clave-publica.xml')" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Configuration" />

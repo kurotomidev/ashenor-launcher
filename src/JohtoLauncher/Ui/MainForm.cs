@@ -63,20 +63,22 @@ namespace JohtoLauncher.Ui
         private readonly LinkButton _modsFolder = new LinkButton { Text = "Abrir la carpeta", Glyph = "carpeta", X0 = 748, Baseline = 156 };
 
         // --- Ajustes ---
-        private readonly TextBox _address = Field("direccion", 12.5f);
-        private readonly InkLabel _addressKind = new InkLabel { Name = "tipoDireccion", Px = 11.5f, X0 = 402, Baseline = 246, Span = 210, RightAligned = true };
-        private readonly GlyphButton _copy = new GlyphButton { Name = "copiarDireccion", Text = "Copiar", Glyph = "copiar", X0 = 586, Y0 = 263, Fill = Theme.Campo };
-        private readonly StrokeButton _save = new StrokeButton { Name = "guardarDireccion", Text = "Guardar", Stroke = "guardar", X0 = 334, Y0 = 302 };
-        private readonly LinkButton _reset = new LinkButton { Name = "usarEsteEquipo", Text = "Restablecer", X0 = 482, Baseline = 325 };
-        private readonly InkLabel _serverStatus = new InkLabel { Name = "estadoServidor", Px = 12, X0 = 359, Baseline = 366, Span = 168 };
-        private readonly LinkButton _checkServer = new LinkButton { Name = "comprobarServidor", Text = "Comprobar", Px = 12, X0 = 612, Baseline = 366, RightAligned = true };
-        private readonly InkLabel _gameDir = new InkLabel { Mono = true, Px = 11.5f, X0 = 648, Baseline = 334, Span = 280, ForeColor = Theme.Tinta };
-        private readonly LinkButton _openFolder = new LinkButton { Name = "abrirCarpeta", Text = "Abrir carpeta", Glyph = "carpeta", X0 = 648, Baseline = 366 };
-        private readonly SunMoonCheck _join = new SunMoonCheck { Name = "entrarDirecto", Text = "Entrar directamente en Ashenor al pulsar Jugar", X0 = 340, Y0 = 410 };
-        private readonly TextBox _manifestUrl = Field("urlManifiesto", 12);
-        private readonly StrokeButton _saveUrl = new StrokeButton { Name = "guardarUrl", Text = "Guardar", Stroke = "guardar-corto", X0 = 640, Y0 = 479 };
-        private readonly LinkButton _resetUrl = new LinkButton { Name = "restablecerUrl", Text = "Restablecer", X0 = 768, Baseline = 502 };
-        private readonly InkLabel _urlStatus = new InkLabel { Name = "estadoUrl", Px = 11.5f, X0 = 342, Baseline = 527, Span = 576 };
+        private sealed class Row
+        {
+            public string Label;
+            public float Y;
+            public ArrowButton Less, More;
+            public InkLabel Value;
+        }
+
+        private readonly List<Row> _rows = new List<Row>();
+        private readonly GlyphButton _copy = new GlyphButton { Name = "copiarDireccion", Text = "Copiar la dirección", Glyph = "copiar", X0 = 898, Y0 = 279 };
+        private readonly InkLabel _address = new InkLabel { Name = "direccion", Mono = true, Px = 11.5f, X0 = 718, Baseline = 291, Span = 172, ForeColor = Theme.Tinta };
+        private readonly InkLabel _serverStatus = new InkLabel { Name = "estadoServidor", Px = 12, X0 = 735, Baseline = 240, Span = 183 };
+        private readonly LinkButton _checkServer = new LinkButton { Name = "comprobarServidor", Text = "Comprobar", Px = 12, X0 = 716, Baseline = 262 };
+        private readonly InkLabel _gameDir = new InkLabel { Mono = true, Px = 11.5f, X0 = 718, Baseline = 349, Span = 200, ForeColor = Theme.Tinta };
+        private readonly LinkButton _openFolder = new LinkButton { Name = "abrirCarpeta", Text = "Abrir carpeta", Glyph = "carpeta", X0 = 718, Baseline = 376 };
+        private readonly SunMoonCheck _join = new SunMoonCheck { Name = "entrarDirecto", Text = "Entrar directamente en Ashenor al pulsar Jugar", X0 = 340, Y0 = 420 };
         private readonly InkLabel _info = new InkLabel { Name = "info", Px = 11.5f, X0 = 342, Baseline = 546, Span = 576, ForeColor = Theme.Tinta3 };
 
         // --- Cuenta, en el lateral ---
@@ -136,7 +138,7 @@ namespace JohtoLauncher.Ui
             BuildLayout();
             Wire();
             ShowAddress();
-            ShowManifestUrl();
+            ShowOptions();
             ShowAccount();
             ShowLocalState();
             ShowPage(0);
@@ -240,30 +242,76 @@ namespace JohtoLauncher.Ui
         private void BuildSettings()
         {
             _settingsPage.Painter = PaintSettings;
-            _save.Label = StrokeButton.At(57, 16.25f, Theme.Semi(12.5f));
-            _saveUrl.Label = StrokeButton.At(50.75f, 16.25f, Theme.Semi(12.5f));
-            _settingsPage.Controls.AddRange(new Control[] {
-                _addressKind, _address, _copy, _save, _reset, _serverStatus, _checkServer, _gameDir, _openFolder,
-                _join, _manifestUrl, _saveUrl, _resetUrl, _urlStatus, _info });
-            foreach (var l in new[] { _addressKind, _serverStatus, _gameDir, _urlStatus, _info }) l.Refit();
-            foreach (var b in new[] { _reset, _checkServer, _openFolder, _resetUrl }) b.PlaceIn(_settingsPage);
-            _settingsPage.Place(_copy, 582, 259, 24, 24);
-            _settingsPage.Place(_save, 334, 302, 136, 36);
-            _settingsPage.Place(_saveUrl, 640, 479, 118, 36);
-            _settingsPage.Place(_join, 336, 404, 79 + Art.Width(_join.Text, Theme.Cuerpo(13)), 41);
-            PlaceField(_address, 342, 255, 270 - 30);
-            PlaceField(_manifestUrl, 342, 481, 290);
-            foreach (var t in new[] { _address, _manifestUrl })
+            AddRow("memoria", "Memoria para Minecraft", 240, StepMemory);
+            string[] names = { "interfaz", "idioma", "pantalla", "distancia" };
+            for (int i = 0; i < GameOptions.All.Length; i++)
             {
-                t.GotFocus += (s, e) => _settingsPage.Invalidate();
-                t.LostFocus += (s, e) => _settingsPage.Invalidate();
+                var option = GameOptions.All[i];
+                AddRow(names[i], option.Label, 274 + i * 34, direction =>
+                    _service.SetGameOption(option, option.Step(_service.GameOptionValue(option), direction)));
+            }
+            _settingsPage.Controls.AddRange(new Control[] { _serverStatus, _checkServer, _address, _copy, _gameDir, _openFolder, _join, _info });
+            foreach (var l in new[] { _address, _serverStatus, _gameDir, _info }) l.Refit();
+            foreach (var b in new[] { _checkServer, _openFolder }) b.PlaceIn(_settingsPage);
+            _settingsPage.Place(_copy, 894, 276, 24, 24);
+            _settingsPage.Place(_join, 336, 414, 79 + Art.Width(_join.Text, Theme.Cuerpo(13)), 41);
+        }
+
+        /// <summary>Una línea «‹ valor ›».</summary>
+        private void AddRow(string name, string label, float y, Action<int> step)
+        {
+            var row = new Row
+            {
+                Label = label, Y = y,
+                Less = new ArrowButton { Name = name + "Menos", Text = label + ": anterior", Direction = -1, X0 = 494, Y0 = y - 15 },
+                More = new ArrowButton { Name = name + "Mas", Text = label + ": siguiente", Direction = 1, X0 = 654, Y0 = y - 15 },
+                Value = new InkLabel { Name = name + "Valor", Px = 12.5f, X0 = 518, Baseline = y, Span = 132, ForeColor = Theme.Tinta },
+            };
+            row.Less.Click += (s, e) => Try(() => { step(-1); ShowOptions(); });
+            row.More.Click += (s, e) => Try(() => { step(1); ShowOptions(); });
+            _rows.Add(row);
+            _settingsPage.Controls.AddRange(new Control[] { row.Less, row.Value, row.More });
+            _settingsPage.Place(row.Less, row.Less.X0, row.Less.Y0, 20, 20);
+            _settingsPage.Place(row.More, row.More.X0, row.More.Y0, 20, 20);
+            row.Value.Refit();
+        }
+
+        /// <summary>Automática y después de 3 GB hasta lo que admite el equipo.</summary>
+        private List<int> MemoryChoices()
+        {
+            int max = GameLauncher.MaxMemoryMb();
+            var list = new List<int> { 0 };
+            list.AddRange(new[] { 3, 4, 5, 6, 8, 10, 12, 16 }.Select(gb => gb * 1024).Where(mb => mb <= max));
+            return list;
+        }
+
+        private void StepMemory(int direction)
+        {
+            var choices = MemoryChoices();
+            int current = _service.MemorySetting, i = choices.IndexOf(current);
+            if (i < 0) i = choices.FindLastIndex(mb => mb <= current);
+            _service.MemorySetting = choices[Math.Max(0, Math.Min(choices.Count - 1, i + direction))];
+        }
+
+        private void ShowOptions()
+        {
+            var memory = MemoryChoices();
+            int chosen = _service.MemorySetting;
+            var gb = (_service.MemoryMb / 1024.0).ToString("0.#") + " GB";
+            SetRow(_rows[0], chosen == 0 ? "Automática (" + gb + ")" : gb, chosen != memory[0], chosen != memory[memory.Count - 1]);
+            for (int i = 0; i < GameOptions.All.Length; i++)
+            {
+                var option = GameOptions.All[i];
+                var value = _service.GameOptionValue(option);
+                SetRow(_rows[i + 1], option.Describe(value), value != option.Choices[0][0], value != option.Choices[option.Choices.Length - 1][0]);
             }
         }
 
-        private void PlaceField(TextBox t, float x, float y, float w)
+        private static void SetRow(Row row, string text, bool less, bool more)
         {
-            _settingsPage.Place(t, x + 11, y + 8, w - 19, 16);
-            t.Top = Theme.Y(y + 16) - _settingsPage.Top - t.Height / 2;
+            row.Value.Text = text;
+            row.Less.Enabled = less;
+            row.More.Enabled = more;
         }
 
         private void ShowPage(int index)
@@ -483,40 +531,22 @@ namespace JohtoLauncher.Ui
 
         private void PaintSettings(Graphics g)
         {
-            const float x = 342, x2 = 648;
+            const float x = 342, x2 = 718;
             var label = Theme.Cuerpo(11.5f);
             Art.Text(g, "Ajustes", Theme.Pincel(33), Theme.Tinta, 340, 156);
-            Art.Text(g, "Servidor", Theme.Pincel(23), Theme.Tinta, x, 215);
-            Art.Text(g, "Dirección", label, Theme.Tinta2, x, 246);
-            PaintField(g, _address, x, 255, 270);
-            Art.Dot(g, x + 1, 357, 8, _checking || _status == null ? Theme.Tinta3 : _status.Responded ? Theme.Verde : Theme.Ocre);
+            Art.Text(g, "Juego", Theme.Pincel(23), Theme.Tinta, x, 205);
+            foreach (var row in _rows) Art.Text(g, row.Label, Theme.Cuerpo(12.5f), Theme.Tinta2, x, row.Y);
 
-            Art.Text(g, "Juego", Theme.Pincel(23), Theme.Tinta, x2, 215);
-            Art.Text(g, "Memoria para Minecraft", label, Theme.Tinta2, x2, 246);
-            var big = Theme.Semi(15.5f);
-            float t = Art.Text(g, (_service.MemoryMb / 1024.0).ToString("0.#"), big, Theme.Rojo, x2, 277) + 2.5f;
-            t += Art.Text(g, "GB", big, Theme.Rojo, x2 + t, 277);
-            Art.Text(g, "ajustada a tu PC", label, Theme.Tinta2, x2 + t + 5, 277);
-            Art.Text(g, "Carpeta del juego", label, Theme.Tinta2, x2, 313);
+            Art.Text(g, "Servidor", Theme.Pincel(23), Theme.Tinta, x2, 205);
+            Art.Dot(g, x2 + 1, 231, 8, _checking || _status == null ? Theme.Tinta3 : _status.Responded ? Theme.Verde : Theme.Ocre);
+            Art.Text(g, "Carpeta del juego", label, Theme.Tinta2, x2, 329);
 
-            Art.Rule(g, x, 392, 576);
-            Art.Text(g, "Origen del pack (lo indica el administrador)", label, Theme.Tinta2, x, 472);
-            PaintField(g, _manifestUrl, x, 481, 290);
+            Art.Rule(g, x, 402, 576);
+            Art.Text(g, "Lo que elijas en «Juego» se aplica al pulsar Jugar. Lo que cambies dentro de Minecraft se respeta.", label, Theme.Tinta2, x, 485);
         }
 
         /// <summary>Lo que se corre «Jugar» para quedar en medio de la pincelada, que tiene la cola seca a la derecha.</summary>
         private const float JugarDx = -25, JugarDy = -5;
-
-        private static void PaintField(Graphics g, TextBox t, float x, float y, float w)
-        {
-            using (var p = Art.Round(x, y, w, 32, 8))
-            using (var fill = new SolidBrush(Theme.Campo))
-            using (var pen = new Pen(Color.FromArgb(t.Focused ? 150 : 70, Theme.Tinta)))
-            {
-                g.FillPath(fill, p);
-                g.DrawPath(pen, p);
-            }
-        }
 
         // ---------------- La ventana y su borde ----------------
 
@@ -608,27 +638,12 @@ namespace JohtoLauncher.Ui
             _copy.Click += (s, e) => Try(() =>
             {
                 Clipboard.SetText(_service.ServerAddressText);
-                _addressKind.ForeColor = Theme.Tinta;
-                _addressKind.Text = $"({LauncherService.AddressLabel(_service.ServerAddressText)}) · copiada";
+                _address.Text = "Copiada";
+                _copiedTimer.Stop();
+                _copiedTimer.Start();
             });
-            _save.Click += (s, e) => SaveAddress();
-            _address.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveAddress(); } };
-            _address.TextChanged += (s, e) =>
-            {
-                if (ServerAddress.Normalize(_address.Text) != _service.ServerAddressText) { _addressKind.ForeColor = Theme.Tinta3; _addressKind.Text = "sin guardar"; }
-                else ShowAddressKind();
-            };
-            _reset.Click += (s, e) => { _service.ResetServerAddress(); ShowAddress(); _ = CheckServerAsync(); };
             _join.CheckedChanged += (s, e) => { if (_join.Checked != _service.JoinDirectly) _service.JoinDirectly = _join.Checked; };
             _checkServer.Click += async (s, e) => await CheckServerAsync();
-
-            _saveUrl.Click += (s, e) => SaveManifestUrl();
-            _manifestUrl.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveManifestUrl(); } };
-            _manifestUrl.TextChanged += (s, e) =>
-            {
-                if (_manifestUrl.Text.Trim() != _service.ManifestUrlText) { _urlStatus.ForeColor = Theme.Tinta3; _urlStatus.Text = "sin guardar"; }
-            };
-            _resetUrl.Click += (s, e) => { _service.ResetManifestUrl(); ShowManifestUrl(); };
 
             _particles.CheckedChanged += (s, e) =>
             {
@@ -636,7 +651,7 @@ namespace JohtoLauncher.Ui
                 Try(() => _service.Particles = _particles.Checked);
             };
             _logCopy.Click += (s, e) => CopyLog();
-            _copiedTimer.Tick += (s, e) => { _copiedTimer.Stop(); _logCopy.Shown = null; PlaceLogCopy(); };
+            _copiedTimer.Tick += (s, e) => { _copiedTimer.Stop(); ShowAddress(); _logCopy.Shown = null; PlaceLogCopy(); };
             _logAll.Click += (s, e) => SetLogFilter(false);
             _logErrors.Click += (s, e) => SetLogFilter(true);
             _logOpen.Click += (s, e) => Try(() => { if (File.Exists(_service.LogFile)) Process.Start(new ProcessStartInfo(_service.LogFile) { UseShellExecute = true }); });
@@ -716,7 +731,8 @@ namespace JohtoLauncher.Ui
 
         private void SetBusy(bool busy)
         {
-            _main.Enabled = _prepare.Enabled = _login.Enabled = _switchAccount.Enabled = _logout.Enabled = _saveUrl.Enabled = _resetUrl.Enabled = !busy;
+            _main.Enabled = _prepare.Enabled = _login.Enabled = _switchAccount.Enabled = _logout.Enabled = !busy;
+            foreach (var row in _rows) row.Less.Visible = row.More.Visible = !busy;
             _cancel.Enabled = busy;
             if (busy) { _progress.Reset(); _progressText.Text = ""; _stage = ""; _step = 0; }
             LayoutHome();
@@ -820,6 +836,8 @@ namespace JohtoLauncher.Ui
                 SetBusy(false);
                 ShowAccount();
                 ShowLocalState();
+                ShowAddress();
+                ShowOptions();
                 after?.Invoke();
                 LayoutHome();
                 ReadLog();
@@ -855,6 +873,7 @@ namespace JohtoLauncher.Ui
             }
             await Task.Run(() => p.WaitForExit());
             ShowLocalState();
+            ShowOptions();
             Info("Minecraft se ha cerrado. Pulsa «Jugar» para volver a Ashenor.");
         }
 
@@ -894,59 +913,22 @@ namespace JohtoLauncher.Ui
         {
             _address.Text = _service.ServerAddressText;
             _join.Checked = _service.JoinDirectly;
-            ShowAddressKind();
-        }
-
-        private void ShowAddressKind()
-        {
-            _addressKind.ForeColor = Theme.Tinta2;
-            _addressKind.Text = "(" + LauncherService.AddressLabel(_service.ServerAddressText) + ")";
-        }
-
-        private void SaveAddress()
-        {
-            if (!_service.TrySetServerAddress(_address.Text, out var error))
-            {
-                _addressKind.ForeColor = Theme.Bad;
-                _addressKind.Text = error;
-                return;
-            }
-            ShowAddress();
-            Try(() => InstanceSettings.EnsureServerEntry(_service.Paths.GameDir, _service.ServerAddressText));
-            _ = CheckServerAsync();
-        }
-
-        private void ShowManifestUrl()
-        {
-            _manifestUrl.Text = _service.ManifestUrlText;
-            _urlStatus.ForeColor = Theme.Tinta2;
-            _urlStatus.Text = _service.ManifestUrlText == _service.Defaults.ManifestUrl ? "URL indicada por el administrador." : "URL personalizada (guardada).";
-        }
-
-        private void SaveManifestUrl()
-        {
-            if (!_service.TrySetManifestUrl(_manifestUrl.Text, out var error))
-            {
-                _urlStatus.ForeColor = Theme.Bad;
-                _urlStatus.Text = error;
-                return;
-            }
-            ShowManifestUrl();
-            _urlStatus.ForeColor = Theme.Ok;
-            _urlStatus.Text = "Guardada. Se usará al pulsar Jugar.";
         }
 
         private async Task CheckServerAsync()
         {
             var seq = ++_statusSeq;
-            var text = _service.ServerAddressText;
-            if (!ServerAddress.TryParse(text, out var addr, out _)) return;
             _serverStatus.Text = "Consultando…";
-            _tips.SetToolTip(_serverStatus, text);
             _checkServer.Enabled = _refresh.Enabled = false;
             _checking = true;
             _home.Invalidate();
             _settingsPage.Invalidate();
+            await Task.Run(() => _service.RefreshServerAsync(CancellationToken.None));
+            if (seq != _statusSeq || IsDisposed) return;
+            ShowAddress();
+            var text = _service.ServerAddressText;
+            if (!ServerAddress.TryParse(text, out var addr, out _)) return;
+            _tips.SetToolTip(_serverStatus, text);
             var playersTask = ServerPlayers.QueryAsync(addr.Host, addr.Port);
             var status = await Task.Run(() => ServerStatusProbe.QueryAsync(addr, 3000));
             var players = status.Responded ? await playersTask : null;
