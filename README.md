@@ -1,6 +1,6 @@
 # Ashenor Launcher
 
-A small, non-commercial Windows launcher for **Johto**, a private Cobblemon (Fabric) server for
+A small, non-commercial Windows launcher for **Ashenor**, a private Cobblemon (Fabric) server for
 Minecraft: Java Edition. Spanish documentation: [LEEME.md](LEEME.md).
 
 The player opens `Ashenor Launcher.exe` and presses **Jugar** (Play). The launcher:

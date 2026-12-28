@@ -1,8 +1,8 @@
 # Ashenor Launcher
 
-Launcher autónomo para Windows de los jugadores del servidor Cobblemon de Johto. El jugador abre
+Launcher autónomo para Windows de los jugadores del servidor Cobblemon de Ashenor. El jugador abre
 **`Ashenor Launcher.exe`** y pulsa **Jugar**: el launcher descarga Minecraft Java 1.21.1, Fabric, Java 21 y el
-pack del servidor, inicia sesión con Microsoft y entra directamente en Johto.
+pack del servidor, inicia sesión con Microsoft y entra directamente en Ashenor.
 No usa Modrinth App, CurseForge, Prism ni el launcher oficial, ni sus perfiles o sesiones.
 
 ## Para el jugador
@@ -14,8 +14,8 @@ Minecraft: Java Edition y ~2 GB libres.
 2. Abre **`Ashenor Launcher.exe`** y pulsa **Jugar**.
    - La primera vez descarga alrededor de 1 GB y abre el navegador para iniciar sesión con Microsoft.
    - Las siguientes veces sólo consulta el manifiesto y descarga lo que haya cambiado.
-3. Minecraft se abre con el paquete de recursos de Johto activo y entra en el servidor. En Multijugador
-   queda además la entrada «Johto» con la misma dirección.
+3. Minecraft se abre con el paquete de recursos de Ashenor activo y entra en el servidor. En Multijugador
+   queda además la entrada «Ashenor» con la misma dirección.
 
 Otros botones: **Solo preparar** (descarga todo sin abrir el juego), **Cancelar**, **Abrir carpeta del juego**,
 **Cambiar de cuenta / Cerrar sesión**, y la dirección del servidor (**Guardar**, **Restablecer**, **Comprobar**).
@@ -23,14 +23,14 @@ Otros botones: **Solo preparar** (descarga todo sin abrir el juego), **Cancelar*
 ### Dónde guarda cada cosa
 
 ```
-%APPDATA%\JohtoLauncher\
+%APPDATA%\AshenorLauncher\
   config.json        dirección del servidor y URL del pack elegidas por el jugador
   sesion.dat         sesión de Microsoft/Minecraft cifrada con DPAPI (sólo este usuario de Windows)
   launcher.log       registro del launcher (sin tokens)
   minecraft\         versions, libraries, assets y runtime\java-runtime-delta (Java 21 de Mojang)
-  instancia\         carpeta del juego de Johto
+  instancia\         carpeta del juego de Ashenor
     mods\            gestionada por el launcher: sólo los mods del pack
-    resourcepacks\   el paquete de Johto + los que añada el jugador
+    resourcepacks\   el paquete de Ashenor + los que añada el jugador
     options.txt, saves\, screenshots\, servers.dat ...   del jugador, se conservan
     .johto\          estado del pack, descargas en curso y mods ajenos retirados
 ```
@@ -60,7 +60,7 @@ Edita `Ashenor Launcher.exe.config`:
 
 ### 3. Identificador de aplicación de Microsoft (necesario para jugar en el servidor)
 
-El inicio de sesión usa el ID de cliente público registrado para Johto. Sin él, el launcher prepara el pack y
+El inicio de sesión usa el ID de cliente público registrado para Ashenor. Sin él, el launcher prepara el pack y
 Minecraft, y avisa: «Inicio de sesión bloqueado… MicrosoftClientId». Para obtenerlo:
 
 1. Azure Portal → Microsoft Entra ID → Registros de aplicaciones → Nuevo registro.
