@@ -6,8 +6,9 @@
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>Ashenor Launcher</AssemblyName>
+    <ApplicationIcon>Ashenor.ico</ApplicationIcon>
     <RootNamespace>JohtoLauncher</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.4.2</Version>
     <Product>Ashenor Launcher</Product>
     <Description>Launcher autónomo de Ashenor: Minecraft Java + Fabric + pack del servidor</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

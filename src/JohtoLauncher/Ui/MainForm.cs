@@ -103,6 +103,9 @@ namespace JohtoLauncher.Ui
         private CancellationTokenSource _work;
         private int _statusSeq;
         private bool _failed;
+        private enum Game { Closed, Opening, Playing }
+        /// <summary>Con el juego lanzado, «Jugar» queda desactivado y dice en qué está.</summary>
+        private Game _game;
         private string _stage = "";
         private int _step;
         private string[] _steps = new string[0];
@@ -190,7 +193,7 @@ namespace JohtoLauncher.Ui
             _home.Painter = PaintHome;
             _main.Label = (g, b, text) => (_failed
                 ? StrokeButton.Centered(334, 72, Theme.Pincel(28), "recargar", 21, -10)
-                : StrokeButton.Centered(336, 90, Theme.Pincel(41), null, 0, JugarDx, JugarDy, heavy: true))(g, b, text);
+                : StrokeButton.Centered(336, 90, Theme.Pincel(_game == Game.Closed ? 41 : 28), null, 0, JugarDx, JugarDy, heavy: true))(g, b, text);
             _login.Label = (g, b, text) =>
             {
                 var font = Theme.Semi(13);
@@ -365,7 +368,10 @@ namespace JohtoLauncher.Ui
                 _main.Stroke = _failed ? "reintentar" : "jugar";
                 _main.X0 = _failed ? 328 : 326;
                 _main.Y0 = top;
+                // El texto accesible es el que se ve (lectores de pantalla y pruebas).
+                _main.Text = _game == Game.Opening ? "Abriendo el juego" : _game == Game.Playing ? "Jugando" : "Jugar";
                 _main.Shown = _failed ? "Reintentar" : null;
+                _main.Enabled = _prepare.Enabled = _game == Game.Closed;
                 _home.Place(_main, _main.X0, top, _failed ? 336 : 338, h + 2);
                 _main.Invalidate();
                 links = top + h + (_failed ? 33 : 35);
@@ -731,7 +737,8 @@ namespace JohtoLauncher.Ui
 
         private void SetBusy(bool busy)
         {
-            _main.Enabled = _prepare.Enabled = _login.Enabled = _switchAccount.Enabled = _logout.Enabled = !busy;
+            _main.Enabled = _prepare.Enabled = !busy && _game == Game.Closed;
+            _login.Enabled = _switchAccount.Enabled = _logout.Enabled = !busy;
             foreach (var row in _rows) row.Less.Visible = row.More.Visible = !busy;
             _cancel.Enabled = busy;
             if (busy) { _progress.Reset(); _progressText.Text = ""; _stage = ""; _step = 0; }
@@ -810,7 +817,8 @@ namespace JohtoLauncher.Ui
                 if (!r.Started) { after = () => Info(r.Message); return; }
                 after = () =>
                 {
-                    Title("Minecraft en marcha");
+                    _game = Game.Opening;
+                    Title("Abriendo Minecraft");
                     Info(r.Message);
                     _ = WatchGameAsync(r.Process);
                 };
@@ -858,23 +866,41 @@ namespace JohtoLauncher.Ui
             return string.Join(" ", parts);
         }
 
+        /// <summary>«Abriendo» hasta que Minecraft muestra su ventana; después «Jugando» hasta que se cierra.</summary>
         private async Task WatchGameAsync(Process p)
         {
-            WindowState = FormWindowState.Minimized;
-            var early = await LauncherService.WatchStartAsync(p, _service.Paths.GameDir, TimeSpan.FromSeconds(25));
-            if (early != null)
+            var started = Stopwatch.StartNew();
+            var shown = false;
+            while (!shown && !p.HasExited)
             {
-                WindowState = FormWindowState.Normal;
-                _failed = true;
-                Error(early);
-                Title("Minecraft se ha cerrado", "Algo ha fallado", bad: true);
-                LayoutHome();
-                return;
+                await Task.Delay(500);
+                p.Refresh();
+                // Si en tres minutos no se detecta la ventana, se da por abierto: el proceso sigue vivo.
+                shown = !p.HasExited && (p.MainWindowHandle != IntPtr.Zero || started.Elapsed.TotalMinutes >= 3);
             }
-            await Task.Run(() => p.WaitForExit());
+            if (shown)
+            {
+                _game = Game.Playing;
+                Title("Minecraft en marcha");
+                LayoutHome();
+                WindowState = FormWindowState.Minimized;
+                await Task.Run(() => p.WaitForExit());
+            }
+            var crashed = !shown || started.Elapsed.TotalSeconds < 25
+                ? await LauncherService.WatchStartAsync(p, _service.Paths.GameDir, TimeSpan.Zero)
+                : null;
+            _game = Game.Closed;
+            WindowState = FormWindowState.Normal;
             ShowLocalState();
             ShowOptions();
-            Info("Minecraft se ha cerrado. Pulsa «Jugar» para volver a Ashenor.");
+            if (crashed != null)
+            {
+                _failed = true;
+                Error(crashed);
+                Title("Minecraft se ha cerrado", "Algo ha fallado", bad: true);
+                LayoutHome();
+            }
+            else Info("Minecraft se ha cerrado. Pulsa «Jugar» para volver a Ashenor.");
         }
 
         private async Task LoginAsync()
